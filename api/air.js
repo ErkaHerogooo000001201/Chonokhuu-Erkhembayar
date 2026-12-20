@@ -10,10 +10,19 @@ import { db } from './_firebase.js';
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
 const RULES_WRITE_MIN_INTERVAL_MS = 5 * 60 * 1000;
-const MAX_STATION_AGE_MS = 12 * 60 * 60 * 1000;
+const MAX_STATION_AGE_MS = 24 * 60 * 60 * 1000;
 const FRESH_BATCH_WINDOW_MS = 60 * 60 * 1000;
-// Covers all 9 UB districts including Bayankhoshuu, Gachuurt, Urgakh Naran, Nalaikh, Baganuur, Bagakhangai
+// Wide bounds for outer districts + tight 2x2 city grid to avoid WAQI /map/bounds/ clustering
 const UB_BOUNDS = '47.30,106.55,48.10,108.45';
+const UB_TILE_BOUNDS = [
+  '47.91,106.70,48.02,106.92',
+  '47.91,106.92,48.02,107.18',
+  '47.82,106.70,47.91,106.92',
+  '47.82,106.92,47.91,107.20',
+  '47.93,106.87,48.00,106.98',
+  '47.90,106.80,47.96,106.93',
+];
+const UB_SEARCH_KEYWORDS = ['ulaanbaatar', 'ulan bator', 'улаанбаатар'];
 
 /**
  * Aligned with US EPA / Mongolian AQI level names used across api/insight.js, api/alert.js, and UI.
@@ -132,7 +141,7 @@ function parseWaqiFeedPayload(d, fallbackUid = 0) {
         : '';
 
   const uidNum = Number(d.idx);
-  const uid = Number.isFinite(uidNum) && uidNum > 0 ? Math.round(uidNum) : fallbackUid;
+  const uid = Number.isFinite(uidNum) && uidNum !== 0 ? Math.round(uidNum) : fallbackUid;
   const geo = Array.isArray(d.city?.geo) ? d.city.geo : null;
   const lat = geo ? Number(geo[0]) : NaN;
   const lon = geo ? Number(geo[1]) : NaN;
@@ -156,7 +165,7 @@ function parseWaqiFeedPayload(d, fallbackUid = 0) {
 }
 
 /**
- * Fetch exact feed from WAQI endpoint (/feed/@uid/ or /feed/ulaanbaatar/).
+ * Fetch exact feed from WAQI endpoint (/feed/@uid/, /feed/A<abs>/, or /feed/ulaanbaatar/).
  * @param {string} targetPath
  * @param {string} token
  * @param {number} [fallbackUid]
@@ -301,34 +310,59 @@ export default async function handler(req, res) {
       return;
     }
 
-    const waqiUrl = `https://api.waqi.info/map/bounds/?latlng=${UB_BOUNDS}&token=${encodeURIComponent(
-      token
-    )}`;
-
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 8000);
-    let waqiJson;
-    let cityFeedRaw = null;
-    try {
-      const [waqiRes, cityRes] = await Promise.all([
-        fetch(waqiUrl, { signal: controller.signal }),
-        fetchWaqiFeed('ulaanbaatar', token),
-      ]);
-      cityFeedRaw = cityRes;
-      if (!waqiRes.ok) {
-        throw new Error(`WAQI HTTP ${waqiRes.status}`);
+    /**
+     * Fetch JSON from a WAQI endpoint with timeout.
+     * @param {string} url
+     * @param {number} [timeoutMs]
+     */
+    async function fetchWaqiJson(url, timeoutMs = 8000) {
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, { signal: controller.signal });
+        if (!res.ok) return { ok: false, httpStatus: res.status, json: null };
+        const json = await res.json();
+        return { ok: true, httpStatus: res.status, json };
+      } catch {
+        return { ok: false, httpStatus: 0, json: null };
+      } finally {
+        clearTimeout(timer);
       }
-      waqiJson = await waqiRes.json();
-    } finally {
-      clearTimeout(timer);
     }
 
-    if (waqiJson && waqiJson.status === 'error') {
-      const errDetail = String(waqiJson.data || '');
+    const allBoundsList = [UB_BOUNDS, ...UB_TILE_BOUNDS];
+    const [boundsResponses, searchResponses, cityFeedRaw] = await Promise.all([
+      Promise.all(
+        allBoundsList.map((b) =>
+          fetchWaqiJson(
+            `https://api.waqi.info/map/bounds/?latlng=${b}&networks=all&token=${encodeURIComponent(token)}`
+          )
+        )
+      ),
+      Promise.all(
+        UB_SEARCH_KEYWORDS.map((kw) =>
+          fetchWaqiJson(
+            `https://api.waqi.info/search/?keyword=${encodeURIComponent(kw)}&token=${encodeURIComponent(token)}`
+          )
+        )
+      ),
+      fetchWaqiFeed('ulaanbaatar', token),
+    ]);
+
+    // Check for explicit Invalid key error from WAQI
+    const firstErrorJson = [...boundsResponses, ...searchResponses]
+      .map((r) => r.json)
+      .find((j) => j && j.status === 'error');
+    const anyOkJson = [...boundsResponses, ...searchResponses].some(
+      (r) => r.json && r.json.status === 'ok' && Array.isArray(r.json.data)
+    );
+
+    if (!anyOkJson && firstErrorJson) {
+      const errDetail = String(firstErrorJson.data || '');
       const isInvalidKey = /invalid\s*key/i.test(errDetail);
       res.status(isInvalidKey ? 401 : 502).json({
         code: isInvalidKey ? 'WAQI_TOKEN_INVALID' : 'WAQI_API_ERROR',
-        waqiStatus: 'error',
+        waqiStatus: isInvalidKey ? 'token_invalid' : 'error',
         error: isInvalidKey
           ? 'WAQI_TOKEN буруу эсвэл хүчингүй байна.'
           : `WAQI API алдаа: ${errDetail || 'тодорхойгүй'}`,
@@ -336,44 +370,97 @@ export default async function handler(req, res) {
       return;
     }
 
-    if (!waqiJson || waqiJson.status !== 'ok' || !Array.isArray(waqiJson.data)) {
+    if (!anyOkJson && !cityFeedRaw) {
       throw new Error('WAQI API буруу өгөгдөл буцаалаа.');
     }
 
-    const baseBoundsStations = waqiJson.data
-      .filter((/** @type {any} */ item) => item && item.aqi !== '-' && item.aqi !== '' && item.aqi != null)
-      .map((/** @type {any} */ item) => {
-        const aqiNum = Number(item.aqi);
+    /** @type {Map<number, { uid: number; name: string; aqi: number | null; lat: number; lon: number; updatedAt: string; epochMs: number }>} */
+    const discovered = new Map();
+
+    const isInUbRegion = (lat, lon) =>
+      Number.isFinite(lat) &&
+      Number.isFinite(lon) &&
+      lat >= 47.20 &&
+      lat <= 48.20 &&
+      lon >= 106.40 &&
+      lon <= 108.60;
+
+    // Collect from all bounds responses (wide + 2x2 tight tiles)
+    for (const resp of boundsResponses) {
+      if (!resp.json || resp.json.status !== 'ok' || !Array.isArray(resp.json.data)) continue;
+      for (const item of resp.json.data) {
+        if (!item) continue;
+        const uidNum = Number(item.uid);
         const lat = Number(item.lat);
         const lon = Number(item.lon);
-        const uidNum = Number(item.uid);
-        if (!Number.isFinite(aqiNum) || aqiNum < 0 || aqiNum > 1000) return null;
-        if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-        if (!Number.isFinite(uidNum) || uidNum <= 0) return null;
+        if (!Number.isFinite(uidNum) || uidNum === 0 || !isInUbRegion(lat, lon)) continue;
+        const uid = Math.round(uidNum);
+        const hasNumericAqi = item.aqi !== '-' && item.aqi !== '' && item.aqi != null;
+        const aqiNum = hasNumericAqi ? Number(item.aqi) : NaN;
+        const validAqi =
+          Number.isFinite(aqiNum) && aqiNum >= 0 && aqiNum <= 1000 ? Math.round(aqiNum) : null;
         const rawTime = String(item.station?.time || '');
         const parsedMs = normalizeStationEpochMs(toMillis(rawTime));
-        return {
-          uid: Math.round(uidNum),
-          name: String(item.station?.name || 'Улаанбаатар станц').slice(0, 120),
-          aqi: Math.round(aqiNum),
-          lat,
-          lon,
-          updatedAt: parsedMs > 0 ? new Date(parsedMs).toISOString() : rawTime,
-          epochMs: parsedMs,
-        };
-      })
-      .filter((/** @type {any} */ item) => item !== null)
-      .slice(0, 40);
+        const existing = discovered.get(uid);
+        if (!existing || (existing.aqi === null && validAqi !== null) || parsedMs > existing.epochMs) {
+          discovered.set(uid, {
+            uid,
+            name: String(item.station?.name || existing?.name || 'Улаанбаатар станц').slice(0, 120),
+            aqi: validAqi ?? existing?.aqi ?? null,
+            lat,
+            lon,
+            updatedAt: parsedMs > 0 ? new Date(parsedMs).toISOString() : (rawTime || existing?.updatedAt || ''),
+            epochMs: parsedMs || existing?.epochMs || 0,
+          });
+        }
+      }
+    }
+
+    // Collect from /search/?keyword=... responses (catches stations omitted by /map/bounds/ clustering)
+    for (const resp of searchResponses) {
+      if (!resp.json || resp.json.status !== 'ok' || !Array.isArray(resp.json.data)) continue;
+      for (const item of resp.json.data) {
+        if (!item) continue;
+        const uidNum = Number(item.uid);
+        const geo = Array.isArray(item.station?.geo) ? item.station.geo : null;
+        const lat = geo ? Number(geo[0]) : NaN;
+        const lon = geo ? Number(geo[1]) : NaN;
+        if (!Number.isFinite(uidNum) || uidNum === 0 || !isInUbRegion(lat, lon)) continue;
+        const uid = Math.round(uidNum);
+        const hasNumericAqi = item.aqi !== '-' && item.aqi !== '' && item.aqi != null;
+        const aqiNum = hasNumericAqi ? Number(item.aqi) : NaN;
+        const validAqi =
+          Number.isFinite(aqiNum) && aqiNum >= 0 && aqiNum <= 1000 ? Math.round(aqiNum) : null;
+        const rawTime = String(item.time?.stime || '');
+        const tzOffset =
+          typeof item.time?.tz === 'string' && /^[+-]\d{2}:?\d{2}$/.test(item.time.tz.trim())
+            ? item.time.tz.trim()
+            : '+08:00';
+        const parsedMs = normalizeStationEpochMs(toMillis(rawTime, tzOffset));
+        const existing = discovered.get(uid);
+        if (!existing || (existing.aqi === null && validAqi !== null) || parsedMs > existing.epochMs) {
+          discovered.set(uid, {
+            uid,
+            name: String(item.station?.name || existing?.name || 'Улаанбаатар станц').slice(0, 120),
+            aqi: validAqi ?? existing?.aqi ?? null,
+            lat,
+            lon,
+            updatedAt: parsedMs > 0 ? new Date(parsedMs).toISOString() : (rawTime || existing?.updatedAt || ''),
+            epochMs: parsedMs || existing?.epochMs || 0,
+          });
+        }
+      }
+    }
 
     // Ensure the official Ulaanbaatar city feed monitor is also represented if present
     if (
       cityFeedRaw &&
-      cityFeedRaw.uid > 0 &&
+      cityFeedRaw.uid !== 0 &&
       cityFeedRaw.lat !== null &&
       cityFeedRaw.lon !== null &&
-      !baseBoundsStations.some((s) => s.uid === cityFeedRaw.uid)
+      !discovered.has(cityFeedRaw.uid)
     ) {
-      baseBoundsStations.unshift({
+      discovered.set(cityFeedRaw.uid, {
         uid: cityFeedRaw.uid,
         name: cityFeedRaw.name || 'Ulaanbaatar',
         aqi: cityFeedRaw.aqi,
@@ -384,32 +471,45 @@ export default async function handler(req, res) {
       });
     }
 
-    // Fetch exact /feed/@uid/ for every station so AQI, iaqi, dominentpol, and timestamp match WAQI verbatim
-    const enrichedResults = await Promise.all(
-      baseBoundsStations.map(async (base) => {
-        const feed =
-          cityFeedRaw && cityFeedRaw.uid === base.uid
-            ? cityFeedRaw
-            : await fetchWaqiFeed(`@${base.uid}`, token, base.uid);
-        const finalAqi = feed ? feed.aqi : base.aqi;
-        const finalTimeIso = feed?.timeIso || base.updatedAt;
-        const finalEpochMs = feed?.epochMs || base.epochMs;
-        return {
-          uid: base.uid,
-          name: feed?.name || base.name,
-          aqi: finalAqi,
-          level: getAqiLevel(finalAqi),
-          lat: feed?.lat ?? base.lat,
-          lon: feed?.lon ?? base.lon,
-          updatedAt: finalTimeIso,
-          epochMs: finalEpochMs,
-          dominentpol: feed?.dominentpol || '',
-          iaqi: feed?.iaqi || null,
-        };
-      })
-    );
+    const baseCandidates = Array.from(discovered.values()).slice(0, 60);
 
-    // Exclude dead/multi-day offline monitors (>12h) when fresh stations exist
+    // Fetch exact /feed/ for every discovered station so AQI, iaqi, dominentpol, and timestamp match WAQI verbatim.
+    // Note: negative UIDs are WAQI Airnet/citizen sensors addressed as /feed/A<abs(uid)>/ (or fallback /feed/@<uid>/).
+    const enrichedResults = (
+      await Promise.all(
+        baseCandidates.map(async (base) => {
+          let feed = null;
+          if (cityFeedRaw && cityFeedRaw.uid === base.uid) {
+            feed = cityFeedRaw;
+          } else if (base.uid < 0) {
+            feed = await fetchWaqiFeed(`A${Math.abs(base.uid)}`, token, base.uid);
+            if (!feed) {
+              feed = await fetchWaqiFeed(`@${base.uid}`, token, base.uid);
+            }
+          } else {
+            feed = await fetchWaqiFeed(`@${base.uid}`, token, base.uid);
+          }
+          const finalAqi = feed ? feed.aqi : base.aqi;
+          if (finalAqi === null || !Number.isFinite(finalAqi)) return null;
+          const finalTimeIso = feed?.timeIso || base.updatedAt;
+          const finalEpochMs = feed?.epochMs || base.epochMs;
+          return {
+            uid: base.uid,
+            name: feed?.name || base.name,
+            aqi: finalAqi,
+            level: getAqiLevel(finalAqi),
+            lat: feed?.lat ?? base.lat,
+            lon: feed?.lon ?? base.lon,
+            updatedAt: finalTimeIso,
+            epochMs: finalEpochMs,
+            dominentpol: feed?.dominentpol || '',
+            iaqi: feed?.iaqi || null,
+          };
+        })
+      )
+    ).filter((s) => s !== null);
+
+    // Exclude dead/offline monitors (>24h) when fresh stations exist — matches aqicn.org active pins
     const nowMs = Date.now();
     const freshOnly = enrichedResults.filter(
       (s) =>
@@ -418,6 +518,9 @@ export default async function handler(req, res) {
         nowMs - s.epochMs <= MAX_STATION_AGE_MS
     );
     const activePool = freshOnly.length > 0 ? freshOnly : enrichedResults;
+    console.log(
+      `[api/air] discovered=${discovered.size} enriched=${enrichedResults.length} active24h=${freshOnly.length} returned=${activePool.length}`
+    );
 
     const stations = activePool.map(({ epochMs: _epochMs, ...rest }) => rest);
 
@@ -436,7 +539,7 @@ export default async function handler(req, res) {
       return;
     }
 
-    const avgAqi = cityFeedRaw ? cityFeedRaw.aqi : computeFreshAverageAqi(stations);
+    const avgAqi = computeFreshAverageAqi(stations);
     const level = getAqiLevel(avgAqi);
     const { cleanest3, dirtiest3 } = summarizeStations(stations);
 

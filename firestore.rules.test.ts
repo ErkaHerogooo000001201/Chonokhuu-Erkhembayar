@@ -180,4 +180,18 @@ export const DIRTY_DOZEN_SECURITY_CASES: SecurityTestCase[] = [
     payload: { token: 'valid_fcm_token_123456' },
     expected: 'PERMISSION_DENIED',
   },
+  {
+    name: '18. Locked /admins registry denies even verified self-lookup',
+    operation: 'get',
+    path: '/admins/non_admin_uid',
+    auth: { uid: 'non_admin_uid', emailVerified: true },
+    expected: 'PERMISSION_DENIED',
+  },
+  {
+    name: '19. Non-admin verified user denied listing /products',
+    operation: 'list',
+    path: '/products',
+    auth: { uid: 'non_admin_uid', emailVerified: true },
+    expected: 'PERMISSION_DENIED',
+  },
 ];

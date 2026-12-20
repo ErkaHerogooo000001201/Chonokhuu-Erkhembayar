@@ -12,7 +12,7 @@
    - Publicly readable `/readings`; creates require exact allowed keys, strict bounds (`avgAqi` `0..1000`), and server timestamps (`request.time`).
    - `/insights/{insightId}` document IDs must strictly match `YYYY-MM-DD-HH-<uid>-<allowedLevel>` (`isValidInsightId`), payloads must strictly contain `['text', 'level', 'station', 'createdAt']` with `text.size() <= 1200`, `station.size() <= 140`, allowed `level` enum, and `createdAt == request.time`. `list` is strictly restricted to `isAdmin()` for dashboard latest-insight inspection. Updates and deletes are permanently denied (`false`).
 5. **Admin-Authored Ads with Counter Integrity (`/ads/{adId}`)**:
-   - `isAdmin()` recognizes verified admin email `erkhembayar1ch@gmail.com` or `/admins/{uid}` registry.
+   - `isAdmin()` exclusively recognizes verified admin email `erkhembayar1ch@gmail.com` (`/admins/{uid}` is locked).
    - Only `active == true` ads or `isAdmin()` can be read/listed.
    - Only `isAdmin()` can create ads (requiring `partner`, `title`, `imageUrl`, `link`, `levels`, `active`, `views == 0`, `clicks == 0`, server timestamps) or update ad fields (`partner`, `title`, `imageUrl`, `link`, `levels`, `active`, `updatedAt`) while preserving `views`, `clicks`, and `createdAt` immutable.
    - Public increments are restricted to `existing().active == true` and either `views == existing.views + 1` or `clicks == existing.clicks + 1` on single fields only. Deletes are permanently disabled (`false`); ads are deactivated via `active = false`.

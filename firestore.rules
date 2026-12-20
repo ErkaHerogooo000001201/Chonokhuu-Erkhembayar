@@ -43,10 +43,9 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerifiedUser() && (
-        request.auth.token.email == 'erkhembayar1ch@gmail.com'
-        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-      );
+      return isVerifiedUser()
+        && request.auth.token.email is string
+        && request.auth.token.email.lower() == 'erkhembayar1ch@gmail.com';
     }
 
     function isValidAlertPrefs(prefs) {
@@ -366,10 +365,9 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
-    // === Admin Registry (read-only self lookup) ===
+    // === Admin Registry (locked: admin access is restricted exclusively to owner email) ===
     match /admins/{adminId} {
-      allow get: if isValidId(adminId) && isVerifiedUser() && request.auth.uid == adminId;
-      allow list, create, update, delete: if false;
+      allow get, list, create, update, delete: if false;
     }
 
     // === Private User Preferences & Health Profile ===

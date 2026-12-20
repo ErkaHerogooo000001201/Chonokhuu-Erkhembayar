@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import {
   ChevronRight,
   CloudSun,
+  ExternalLink,
   Map as MapIcon,
   Maximize2,
   RefreshCw,
@@ -100,12 +101,53 @@ export function TodayView({
       typeof selectedStation.waqiIaqi?.pm25 === 'number' &&
       Number.isFinite(selectedStation.waqiIaqi.pm25)
   );
-  const pm25DisplayValue = hasExactWaqiPm25
+  const domKey = selectedStation.dominentpol?.toLowerCase() || '';
+  const domLabels: Record<string, string> = {
+    pm25: 'PM2.5',
+    pm10: 'PM10',
+    no2: 'NO₂',
+    so2: 'SO₂',
+    co: 'CO',
+    o3: 'O₃',
+  };
+  const rawDomVal =
+    domKey && selectedStation.waqiIaqi
+      ? selectedStation.waqiIaqi[domKey as keyof typeof selectedStation.waqiIaqi]
+      : undefined;
+  const hasExactDomVal = Boolean(
+    selectedStation.isExactWaqi &&
+      !hasExactWaqiPm25 &&
+      typeof rawDomVal === 'number' &&
+      Number.isFinite(rawDomVal)
+  );
+  const pm25DisplayLabelMobile = hasExactWaqiPm25
+    ? 'Нарийн тоос'
+    : hasExactDomVal
+    ? `Гол (${domLabels[domKey] ?? domKey.toUpperCase()})`
+    : 'Нарийн тоос';
+  const pm25DisplayLabelDesktop = hasExactWaqiPm25
+    ? 'Нарийн тоос (PM2.5)'
+    : hasExactDomVal
+    ? `Гол бохирд. (${domLabels[domKey] ?? domKey.toUpperCase()})`
+    : 'Нарийн тоос (PM2.5)';
+  const pm25DisplayValue: number | string = hasExactWaqiPm25
     ? selectedStation.waqiIaqi!.pm25!
+    : selectedStation.isExactWaqi
+    ? hasExactDomVal
+      ? rawDomVal!
+      : '—'
     : selectedStation.pm25;
-  const pm25DisplayUnit = hasExactWaqiPm25 ? 'AQI' : 'мкг/м³';
+  const pm25DisplayUnit = hasExactWaqiPm25 || hasExactDomVal
+    ? 'AQI'
+    : selectedStation.isExactWaqi
+    ? ''
+    : 'мкг/м³';
   const pm25DisplayTitle = hasExactWaqiPm25
     ? 'WAQI PM2.5 дэд индекс (aqicn.org-той яг ижил)'
+    : hasExactDomVal
+    ? `Энэ WAQI станц PM2.5 илгээгээгүй · гол бохирдуулагч ${domLabels[domKey] ?? domKey.toUpperCase()}`
+    : selectedStation.isExactWaqi
+    ? 'Энэ WAQI станц PM2.5 хэмжилт илгээгээгүй байна'
     : '1 куб метр агаар дахь нарийн тоосонцрын жин (микрограмм)';
   const showWaqiTokenBanner = waqiStatus === 'token_missing' || waqiStatus === 'token_invalid';
   const waqiBannerMessage =
@@ -341,6 +383,15 @@ export function TodayView({
                 Улаанбаатар (WAQI #{citySummary.cityFeed.uid}): AQI {citySummary.cityFeed.aqi}
               </p>
             )}
+            <a
+              href="https://www.iqair.com/mongolia/ulaanbaatar"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[10px] font-semibold text-electric-cyan-text hover:underline"
+            >
+              <span>IQAir-аар харьцуулах</span>
+              <ExternalLink className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+            </a>
             <div
               className={`text-[56px] leading-[60px] font-bold tracking-[-0.03em] tabular-nums my-0.5 ${tier.neonTextClass}`}
             >
@@ -392,7 +443,9 @@ export function TodayView({
               className="bg-surface-container-low border border-electric-cyan/40 rounded-2xl p-3 flex flex-col gap-0.5"
               title={pm25DisplayTitle}
             >
-              <span className="text-[11px] font-medium text-on-surface-variant truncate">Нарийн тоос</span>
+              <span className="text-[11px] font-medium text-on-surface-variant truncate">
+                {pm25DisplayLabelMobile}
+              </span>
               <span className="text-sm font-bold text-electric-cyan-text tabular-nums">
                 {pm25DisplayValue} {pm25DisplayUnit}
               </span>
@@ -681,6 +734,15 @@ export function TodayView({
                         · Улаанбаатар (WAQI #{citySummary.cityFeed.uid}): AQI {citySummary.cityFeed.aqi}
                       </span>
                     )}
+                    <a
+                      href="https://www.iqair.com/mongolia/ulaanbaatar"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 text-[11px] font-semibold text-electric-cyan-text hover:underline"
+                    >
+                      <span>· IQAir</span>
+                      <ExternalLink className="w-3 h-3 shrink-0" aria-hidden="true" />
+                    </a>
                     <button
                       type="button"
                       onClick={onRefreshDaily}
@@ -719,7 +781,7 @@ export function TodayView({
                     className="px-3.5 py-2.5 rounded-xl bg-surface-container border border-electric-cyan/40"
                     title={pm25DisplayTitle}
                   >
-                    <p className="text-[11px] text-on-surface-variant">Нарийн тоос (PM2.5)</p>
+                    <p className="text-[11px] text-on-surface-variant">{pm25DisplayLabelDesktop}</p>
                     <p className="text-lg font-bold text-electric-cyan-text tabular-nums">
                       {pm25DisplayValue}{' '}
                       <span className="text-[11px] font-normal text-on-surface-variant">

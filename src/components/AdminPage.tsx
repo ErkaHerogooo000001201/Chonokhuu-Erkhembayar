@@ -2,9 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import {
   Activity,
   ArrowLeft,
-  Check,
   CheckCircle2,
-  Copy,
   Database,
   Edit3,
   ExternalLink,
@@ -26,6 +24,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  ADMIN_EMAIL,
   AQI_LEVEL_OPTIONS,
   isHttpUrl,
   useFirebase,
@@ -45,7 +44,6 @@ interface AdminPageProps {
 
 type AdStatusFilter = 'all' | 'active' | 'inactive';
 type AdminTabId = 'dashboard' | 'products' | 'ads';
-type AuthMode = 'signin' | 'signup';
 
 function formatUbDateTime(ms: number | null): string {
   if (!ms || ms <= 0) return 'Мэдээлэлгүй';
@@ -142,7 +140,6 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
     clearAuthError,
     signInWithGoogle,
     signInWithEmail,
-    signUpWithEmail,
     resendVerificationEmail,
     sendPasswordReset,
     signOutUser,
@@ -165,20 +162,16 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
   );
   const [activeTab, setActiveTab] = useState<AdminTabId>('dashboard');
 
-  // Email + Password login / signup form state
-  const [authMode, setAuthMode] = useState<AuthMode>('signin');
-  const [displayName, setDisplayName] = useState('');
+  // Admin-only sign-in form state (registration is disabled)
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [authNotice, setAuthNotice] = useState<string | null>(null);
   const [isPasswordDisabled, setIsPasswordDisabled] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
 
-  // Non-admin account helpers
-  const [uidCopied, setUidCopied] = useState(false);
+  // Email verification resend helper (only shown if admin email is unverified)
   const [verificationNotice, setVerificationNotice] = useState<string | null>(null);
   const [isResendingVerification, setIsResendingVerification] = useState(false);
 
@@ -241,7 +234,7 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
     } catch (err) {
       const msg =
         err instanceof Error && err.message.includes('Missing or insufficient permissions')
-          ? 'Firestore админ эрх хүрэхгүй байна. Дүрэм (firestore.rules) болон UID-аа шалгана уу.'
+          ? 'Firestore админ эрх хүрэхгүй байна. Зөвхөн баталгаажсан админ хаягаар нэвтэрнэ үү.'
           : 'Админ өгөгдөл татахад алдаа гарлаа.';
       setDataError(msg);
     } finally {
@@ -262,30 +255,15 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
     setIsPasswordDisabled(false);
     clearAuthError();
 
-    const trimmedEmail = email.trim();
+    const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !password) {
       setLoginError('Имэйл болон нууц үгээ бүрэн оруулна уу.');
       return;
     }
 
-    if (authMode === 'signup') {
-      if (password.length < 6) {
-        setLoginError('Нууц үг хамгийн багадаа 6 тэмдэгттэй байх ёстой.');
-        return;
-      }
-      if (password !== confirmPassword) {
-        setLoginError('Давтан оруулсан нууц үг таарахгүй байна.');
-        return;
-      }
-      try {
-        await signUpWithEmail(trimmedEmail, password, displayName);
-        setPassword('');
-        setConfirmPassword('');
-      } catch (err) {
-        const mapped = mapFirebaseAuthError(err);
-        setIsPasswordDisabled(Boolean(mapped.isProviderDisabled));
-        setLoginError(mapped.message);
-      }
+    if (trimmedEmail !== ADMIN_EMAIL) {
+      setPassword('');
+      setLoginError('Зөвхөн зөвшөөрөгдсөн админ хаягаар нэвтрэх боломжтой.');
       return;
     }
 
@@ -302,9 +280,13 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
   const handlePasswordReset = async () => {
     setLoginError(null);
     setAuthNotice(null);
-    const trimmedEmail = email.trim();
+    const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail) {
       setLoginError('Нууц үг сэргээхийн тулд эхлээд имэйл хаягаа бичнэ үү.');
+      return;
+    }
+    if (trimmedEmail !== ADMIN_EMAIL) {
+      setLoginError('Зөвхөн зөвшөөрөгдсөн админ хаягт нууц үг сэргээх холбоос илгээгдэнэ.');
       return;
     }
     setIsResetting(true);
@@ -317,16 +299,6 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
       setLoginError(mapped.message);
     } finally {
       setIsResetting(false);
-    }
-  };
-
-  const handleCopyUid = async (uid: string) => {
-    try {
-      await navigator.clipboard.writeText(uid);
-      setUidCopied(true);
-      setTimeout(() => setUidCopied(false), 2000);
-    } catch {
-      setUidCopied(false);
     }
   };
 
@@ -489,7 +461,7 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
     );
   }
 
-  // 2. Not signed in -> Email + Password Sign In & Sign Up form (separate Admin site)
+  // 2. Not signed in -> Admin-only sign-in form (no public registration)
   if (!user) {
     return (
       <div className="min-h-dvh bg-surface neon-canvas-bg text-on-surface flex items-center justify-center px-4 py-10">
@@ -502,7 +474,7 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
               Админ сайт
             </h1>
             <p className="text-xs text-on-surface-variant">
-              Google эсвэл имэйл, нууц үгээр {authMode === 'signin' ? 'нэвтэрнэ' : 'бүртгүүлнэ'} үү
+              Зөвхөн зөвшөөрөгдсөн админ хаягаар нэвтэрнэ үү
             </p>
           </div>
 
@@ -544,80 +516,13 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
             <span className="h-px flex-1 bg-outline-variant/60" />
           </div>
 
-          {/* Sign In / Sign Up Switcher */}
-          <div
-            role="tablist"
-            aria-label="Нэвтрэх эсвэл бүртгүүлэх"
-            className="grid grid-cols-2 gap-1 p-1 rounded-xl bg-surface-container border border-outline-variant/60"
-          >
-            <button
-              type="button"
-              role="tab"
-              aria-selected={authMode === 'signin'}
-              onClick={() => {
-                setAuthMode('signin');
-                setLoginError(null);
-                setAuthNotice(null);
-                setIsPasswordDisabled(false);
-                clearAuthError();
-              }}
-              className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                authMode === 'signin'
-                  ? 'bg-electric-cyan text-[#0f172a]'
-                  : 'text-on-surface-variant hover:text-on-surface'
-              }`}
-            >
-              Нэвтрэх
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={authMode === 'signup'}
-              onClick={() => {
-                setAuthMode('signup');
-                setLoginError(null);
-                setAuthNotice(null);
-                setIsPasswordDisabled(false);
-                clearAuthError();
-              }}
-              className={`py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer ${
-                authMode === 'signup'
-                  ? 'bg-electric-cyan text-[#0f172a]'
-                  : 'text-on-surface-variant hover:text-on-surface'
-              }`}
-            >
-              Бүртгүүлэх
-            </button>
-          </div>
-
           <form onSubmit={handleAuthSubmit} className="space-y-3.5">
-            {authMode === 'signup' && (
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="admin-display-name"
-                  className="block text-xs font-semibold text-on-surface-variant"
-                >
-                  Нэр (сонголтоор)
-                </label>
-                <input
-                  id="admin-display-name"
-                  type="text"
-                  maxLength={100}
-                  autoComplete="name"
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Ж: Бат"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-electric-cyan"
-                />
-              </div>
-            )}
-
             <div className="space-y-1.5">
               <label
                 htmlFor="admin-email"
                 className="block text-xs font-semibold text-on-surface-variant"
               >
-                Имэйл хаяг
+                Админ имэйл хаяг
               </label>
               <input
                 id="admin-email"
@@ -639,16 +544,14 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
                 >
                   Нууц үг
                 </label>
-                {authMode === 'signin' && (
-                  <button
-                    type="button"
-                    disabled={isResetting}
-                    onClick={() => void handlePasswordReset()}
-                    className="text-[11px] font-medium text-electric-cyan-text hover:underline cursor-pointer disabled:opacity-60"
-                  >
-                    {isResetting ? 'Илгээж байна...' : 'Нууц үг мартсан уу?'}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  disabled={isResetting}
+                  onClick={() => void handlePasswordReset()}
+                  className="text-[11px] font-medium text-electric-cyan-text hover:underline cursor-pointer disabled:opacity-60"
+                >
+                  {isResetting ? 'Илгээж байна...' : 'Нууц үг мартсан уу?'}
+                </button>
               </div>
               <div className="relative">
                 <input
@@ -656,10 +559,10 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
                   type={showPassword ? 'text' : 'password'}
                   required
                   minLength={6}
-                  autoComplete={authMode === 'signin' ? 'current-password' : 'new-password'}
+                  autoComplete="current-password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Хамгийн багадаа 6 тэмдэгт"
+                  placeholder="••••••••"
                   className="w-full pl-3.5 pr-10 py-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-electric-cyan"
                 />
                 <button
@@ -676,28 +579,6 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
                 </button>
               </div>
             </div>
-
-            {authMode === 'signup' && (
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="admin-password-confirm"
-                  className="block text-xs font-semibold text-on-surface-variant"
-                >
-                  Нууц үг давтах
-                </label>
-                <input
-                  id="admin-password-confirm"
-                  type={showPassword ? 'text' : 'password'}
-                  required
-                  minLength={6}
-                  autoComplete="new-password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="••••••••"
-                  className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant text-sm text-on-surface placeholder:text-on-surface-variant/60 focus:outline-none focus:border-electric-cyan"
-                />
-              </div>
-            )}
 
             {authNotice && (
               <div
@@ -734,17 +615,13 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
               className="w-full py-2.5 px-4 rounded-xl bg-electric-cyan text-[#0f172a] text-sm font-bold hover:opacity-90 active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2"
             >
               {isSigningIn && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-              <span>
-                {isSigningIn
-                  ? authMode === 'signin'
-                    ? 'Нэвтэрч байна...'
-                    : 'Бүртгэж байна...'
-                  : authMode === 'signin'
-                    ? 'Нэвтрэх'
-                    : 'Бүртгүүлэх'}
-              </span>
+              <span>{isSigningIn ? 'Нэвтэрч байна...' : 'Нэвтрэх'}</span>
             </button>
           </form>
+
+          <p className="text-center text-[11px] text-on-surface-variant">
+            Шинээр бүртгүүлэх боломж хаалттай.
+          </p>
 
           <div className="pt-2 border-t border-outline-variant/45 text-center">
             <button
@@ -761,8 +638,11 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
     );
   }
 
-  // 3. Signed in as non-admin user -> show UID + email verification resend + sign out
+  // 3. Signed in as unauthorized user (or unverified admin email) -> Access Denied
   if (adminStatus !== 'authorized') {
+    const isUnverifiedAdminEmail =
+      !user.emailVerified && user.email?.trim().toLowerCase() === ADMIN_EMAIL;
+
     return (
       <div className="min-h-dvh bg-surface text-on-surface flex items-center justify-center px-4 py-10">
         <div className="w-full max-w-sm bg-surface-container-low border border-outline-variant rounded-2xl p-6 text-center space-y-4">
@@ -770,39 +650,26 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
             <Lock className="w-5 h-5" aria-hidden="true" />
           </div>
           <div className="space-y-1.5">
-            <h1 className="text-lg font-bold text-on-surface">Админ эрх хүлээгдэж байна</h1>
+            <h1 className="text-lg font-bold text-on-surface">
+              {isUnverifiedAdminEmail ? 'Имэйл баталгаажаагүй байна' : 'Хандах эрхгүй'}
+            </h1>
             <p className="text-xs text-on-surface-variant leading-relaxed">
-              Одоо нэвтэрсэн <strong className="text-on-surface">{user.email ?? user.uid}</strong>{' '}
-              хаяг админ эрхгүй байна.
+              {isUnverifiedAdminEmail ? (
+                <>
+                  <strong className="text-on-surface">{user.email}</strong> хаягаа баталгаажуулсны
+                  дараа админ хэсэгт нэвтрэх боломжтой.
+                </>
+              ) : (
+                <>
+                  Одоо нэвтэрсэн <strong className="text-on-surface">{user.email ?? 'энэ хаяг'}</strong>{' '}
+                  нь админ хэсэгт хандах эрхгүй байна. Зөвхөн зөвшөөрөгдсөн админ хаягаар нэвтэрнэ үү.
+                </>
+              )}
             </p>
           </div>
 
-          <div className="rounded-xl bg-surface-container border border-outline-variant/70 p-3 text-left space-y-1.5">
-            <p className="text-[11px] font-semibold text-on-surface-variant">Таны Firebase UID</p>
-            <div className="flex items-center gap-2">
-              <code className="flex-1 text-[11px] font-mono text-on-surface break-all bg-surface-container-lowest px-2 py-1.5 rounded-lg border border-outline-variant/60">
-                {user.uid}
-              </code>
-              <button
-                type="button"
-                aria-label="UID хуулах"
-                onClick={() => void handleCopyUid(user.uid)}
-                className="shrink-0 p-2 rounded-lg border border-outline-variant bg-surface-container-low text-on-surface hover:border-electric-cyan cursor-pointer"
-              >
-                {uidCopied ? (
-                  <Check className="w-3.5 h-3.5 text-vivid-lime-text" aria-hidden="true" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5" aria-hidden="true" />
-                )}
-              </button>
-            </div>
-          </div>
-
-          {!user.emailVerified && user.email && (
+          {isUnverifiedAdminEmail && (
             <div className="rounded-xl bg-electric-cyan/10 border border-electric-cyan/35 p-3 text-left space-y-2">
-              <p className="text-[11px] text-on-surface-variant leading-relaxed">
-                Таны имэйл баталгаажаагүй байна. Баталгаажуулсны дараа дахин нэвтэрнэ үү.
-              </p>
               <button
                 type="button"
                 disabled={isResendingVerification}

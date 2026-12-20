@@ -8,14 +8,12 @@ import {
 } from 'react';
 import {
   GoogleAuthProvider,
-  createUserWithEmailAndPassword,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
-  updateProfile,
   type User,
 } from 'firebase/auth';
 import {
@@ -90,9 +88,8 @@ export function isHttpUrl(value: string): boolean {
 }
 
 export function isAdminUser(user: User | null): boolean {
-  if (!user) return false;
-  if (user.emailVerified && user.email?.toLowerCase() === ADMIN_EMAIL) return true;
-  return false;
+  if (!user || !user.emailVerified) return false;
+  return user.email?.trim().toLowerCase() === ADMIN_EMAIL;
 }
 
 const ALLOWED_MEDICAL_IDS = new Set<string>([
@@ -389,7 +386,6 @@ interface FirebaseContextValue {
   clearAuthError: () => void;
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
-  signUpWithEmail: (email: string, password: string, displayName?: string) => Promise<User>;
   resendVerificationEmail: () => Promise<void>;
   sendPasswordReset: (email: string) => Promise<void>;
   signOutUser: () => Promise<void>;
@@ -469,33 +465,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const signUpWithEmail = useCallback(
-    async (email: string, password: string, displayName?: string): Promise<User> => {
-      setIsSigningIn(true);
-      setAuthError(null);
-      try {
-        const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
-        const cleanName = (displayName ?? '').trim().slice(0, 100);
-        if (cleanName) {
-          try {
-            await updateProfile(cred.user, { displayName: cleanName });
-          } catch {
-            // Non-blocking profile update
-          }
-        }
-        try {
-          await sendEmailVerification(cred.user);
-        } catch {
-          // Non-blocking verification email send
-        }
-        return cred.user;
-      } finally {
-        setIsSigningIn(false);
-      }
-    },
-    []
-  );
-
   const resendVerificationEmail = useCallback(async () => {
     if (!auth.currentUser) return;
     await sendEmailVerification(auth.currentUser);
@@ -515,17 +484,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const checkIsAdmin = useCallback(async (targetUser: User | null): Promise<boolean> => {
-    if (!targetUser) return false;
-    if (isAdminUser(targetUser)) return true;
-    if (targetUser.emailVerified && VALID_ID_REGEX.test(targetUser.uid)) {
-      try {
-        const snap = await getDoc(doc(db, 'admins', targetUser.uid));
-        return snap.exists();
-      } catch {
-        return false;
-      }
-    }
-    return false;
+    return isAdminUser(targetUser);
   }, []);
 
   const loadOrInitUserProfile = useCallback(
@@ -1026,7 +985,6 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         clearAuthError: () => setAuthError(null),
         signInWithGoogle,
         signInWithEmail,
-        signUpWithEmail,
         resendVerificationEmail,
         sendPasswordReset,
         signOutUser,

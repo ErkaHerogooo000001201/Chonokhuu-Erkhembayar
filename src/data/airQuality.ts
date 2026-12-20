@@ -1539,7 +1539,7 @@ export async function fetchAndMergeOfficialLiveStations(
 
     const pollutants: StationPollutants = isExactWaqi
       ? {
-          pm25: isFiniteNum(iaqi?.pm25) ? Math.round(iaqi.pm25) : finalAqi,
+          pm25: isFiniteNum(iaqi?.pm25) ? Math.round(iaqi.pm25) : 0,
           pm10: isFiniteNum(iaqi?.pm10) ? Math.round(iaqi.pm10) : 0,
           no2: isFiniteNum(iaqi?.no2) ? Math.round(iaqi.no2) : 0,
           so2: isFiniteNum(iaqi?.so2) ? Math.round(iaqi.so2) : 0,
