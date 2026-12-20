@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+
+<html lang="mn"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Улаанбаатар — Газрын зураг</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-secondary-fixed-variant": "#653d1e",
+            "primary-fixed": "#d7e2ff",
+            "secondary-container": "#fec299",
+            "surface-bright": "#f8f9fb",
+            "surface-variant": "#e0e3e5",
+            "error-container": "#ffdad6",
+            "tertiary-fixed-dim": "#a7c8ff",
+            "on-primary": "#ffffff",
+            "outline": "#727784",
+            "on-surface-variant": "#424753",
+            "on-error": "#ffffff",
+            "surface-container": "#eceef0",
+            "tertiary": "#345a8f",
+            "inverse-primary": "#acc7ff",
+            "secondary-fixed-dim": "#f5ba92",
+            "on-primary-fixed": "#001a40",
+            "on-secondary": "#ffffff",
+            "surface-tint": "#005cbd",
+            "background": "#f8f9fb",
+            "surface-container-lowest": "#ffffff",
+            "error": "#ba1a1a",
+            "primary": "#0056b3",
+            "on-primary-container": "#f7f7ff",
+            "on-secondary-container": "#794e2d",
+            "secondary-fixed": "#ffdcc5",
+            "surface-container-high": "#e6e8ea",
+            "surface-dim": "#d8dadc",
+            "on-tertiary-container": "#f7f8ff",
+            "on-error-container": "#93000a",
+            "surface-container-low": "#f2f4f6",
+            "on-surface": "#191c1e",
+            "on-background": "#191c1e",
+            "primary-fixed-dim": "#acc7ff",
+            "on-primary-fixed-variant": "#004591",
+            "tertiary-fixed": "#d5e3ff",
+            "primary-container": "#1e6fd9",
+            "surface": "#f8f9fb",
+            "tertiary-container": "#4e73a9",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-fixed": "#001c3b",
+            "inverse-on-surface": "#eff1f3",
+            "secondary": "#815433",
+            "on-tertiary-fixed-variant": "#1e477b",
+            "surface-container-highest": "#e0e3e5",
+            "outline-variant": "#c2c6d5",
+            "on-secondary-fixed": "#301400",
+            "inverse-surface": "#2d3133"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "gutter": "1rem",
+            "space-md": "1rem",
+            "margin": "1.25rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem",
+            "space-xl": "2.5rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter"],
+            "headline-lg": ["Inter"],
+            "label-lg": ["Inter"],
+            "headline-md": ["Inter"],
+            "body-lg": ["Inter"],
+            "label-sm": ["Inter"],
+            "headline-sm": ["Inter"],
+            "body-sm": ["Inter"],
+            "display-xl": ["Inter"],
+            "display-xl-mobile": ["Inter"]
+          },
+          "fontSize": {
+            "body-md": ["15px", { "lineHeight": "22px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-lg": ["14px", { "lineHeight": "20px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "body-lg": ["17px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "400" }],
+            "label-sm": ["12px", { "lineHeight": "16px", "letterSpacing": "0.02em", "fontWeight": "500" }],
+            "headline-sm": ["20px", { "lineHeight": "28px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "letterSpacing": "0em", "fontWeight": "400" }],
+            "display-xl": ["72px", { "lineHeight": "76px", "letterSpacing": "-0.03em", "fontWeight": "300" }],
+            "display-xl-mobile": ["56px", { "lineHeight": "60px", "letterSpacing": "-0.025em", "fontWeight": "300" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    .aqi-good {
+      background-color: #2E7D32;
+      color: #FFFFFF;
+      border-color: #FFFFFF;
+    }
+    .aqi-moderate {
+      background-color: #F9A825;
+      color: #191C1E;
+      border-color: #FFFFFF;
+    }
+    .aqi-sensitive {
+      background-color: #EF6C00;
+      color: #FFFFFF;
+      border-color: #FFFFFF;
+    }
+    .aqi-unhealthy {
+      background-color: #C62828;
+      color: #FFFFFF;
+      border-color: #FFFFFF;
+    }
+    .aqi-badge-good {
+      background-color: rgba(46, 125, 50, 0.12);
+      color: #1B5E20;
+      border: 1px solid rgba(46, 125, 50, 0.28);
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface antialiased overflow-hidden select-none">
+<div class="relative w-full h-screen flex flex-col bg-surface">
+<!-- TopAppBar -->
+<header class="fixed top-0 left-0 right-0 z-40 bg-surface dark:bg-inverse-surface flex justify-between items-center w-full px-margin py-space-sm">
+<button aria-label="Байршил" class="flex items-center justify-center p-space-xs rounded-full text-on-surface hover:bg-surface-container active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined">location_on</span>
+</button>
+<h1 class="font-headline-sm text-headline-sm font-bold tracking-tight text-on-surface dark:text-inverse-on-surface">Улаанбаатар</h1>
+<button aria-label="Мэдэгдэл" class="flex items-center justify-center p-space-xs rounded-full text-on-surface hover:bg-surface-container active:scale-95 transition-transform duration-150" type="button">
+<span class="material-symbols-outlined">notifications</span>
+</button>
+</header>
+<!-- Full-bleed Map Canvas -->
+<main class="relative flex-1 w-full h-full overflow-hidden">
+<img alt="Улаанбаатар хотын газрын зураг" class="absolute inset-0 w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC0z0q1b8BVujifMAmR1vSdjeBBPla-WUTy7cmiFbdVoId4I3cJ7MnrlvUXw2eZleVcBtzVBdCSuy4ZkNDCP0ZNesV-QW0TwnlsrPEl0qC3kat5u26S03d1txRMXCC1jrdBj_obtGgRvU2dToUFJ_B1Id8tpDhx7XoDLGoYTvqW4aWMYPjV3TOWGtgaOPJxFw-sRxp95WCOA3R3w-H-q5Wiw_8i5R-hN8sNb-BJvFVi"/>
+<!-- AQI Station Pins -->
+<div class="absolute inset-0 pointer-events-none">
+<!-- Pin: 168 Red (North-West / Баянхошуу) -->
+<button class="pointer-events-auto absolute top-[22%] left-[24%] -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full border-2 aqi-unhealthy flex items-center justify-center font-label-lg text-label-lg font-semibold active:scale-95 transition-transform duration-150" type="button">
+          168
+        </button>
+<!-- Pin: 112 Orange (North-East / 100 айл) -->
+<button class="pointer-events-auto absolute top-[28%] left-[64%] -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full border-2 aqi-sensitive flex items-center justify-center font-label-lg text-label-lg font-semibold active:scale-95 transition-transform duration-150" type="button">
+          112
+        </button>
+<!-- Pin: 85 Yellow (Center / Сүхбаатарын талбай) -->
+<button class="pointer-events-auto absolute top-[43%] left-[48%] -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full border-2 aqi-moderate flex items-center justify-center font-label-lg text-label-lg font-semibold active:scale-95 transition-transform duration-150" type="button">
+          85
+        </button>
+<!-- Pin: 42 Green (South-West / Нисэх) -->
+<button class="pointer-events-auto absolute top-[54%] left-[20%] -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full border-2 aqi-good flex items-center justify-center font-label-lg text-label-lg font-semibold active:scale-95 transition-transform duration-150" type="button">
+          42
+        </button>
+<!-- Pin: 38 Green (South / Зайсан) -->
+<button class="pointer-events-auto absolute top-[58%] left-[56%] -translate-x-1/2 -translate-y-1/2 w-10 h-10 rounded-full border-2 aqi-good flex items-center justify-center font-label-lg text-label-lg font-semibold active:scale-95 transition-transform duration-150" type="button">
+          38
+        </button>
+</div>
+<!-- Flat Bottom Sheet above Tab Bar -->
+<section class="fixed left-margin right-margin bottom-[76px] z-30 bg-surface-container-lowest border border-outline-variant rounded-xl p-space-md">
+<div class="flex items-center justify-between mb-space-sm">
+<h2 class="font-headline-sm text-headline-sm text-on-surface">Хамгийн цэвэр 3 станц</h2>
+</div>
+<div class="divide-y divide-outline-variant">
+<div class="flex items-center justify-between py-space-sm">
+<span class="font-body-md text-body-md text-on-surface">Зайсан</span>
+<span class="aqi-badge-good rounded-full px-space-sm py-space-xs font-label-sm text-label-sm">
+              38 (Сайн)
+            </span>
+</div>
+<div class="flex items-center justify-between py-space-sm">
+<span class="font-body-md text-body-md text-on-surface">Нисэх</span>
+<span class="aqi-badge-good rounded-full px-space-sm py-space-xs font-label-sm text-label-sm">
+              42 (Сайн)
+            </span>
+</div>
+<div class="flex items-center justify-between pt-space-sm">
+<span class="font-body-md text-body-md text-on-surface">Яармаг</span>
+<span class="aqi-badge-good rounded-full px-space-sm py-space-xs font-label-sm text-label-sm">
+              49 (Сайн)
+            </span>
+</div>
+</div>
+</section>
+</main>
+<!-- BottomNavBar -->
+<nav class="bg-surface dark:bg-inverse-surface fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-space-sm py-space-sm">
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-space-md py-space-xs hover:bg-surface-container dark:hover:bg-surface-container-high active:scale-95 transition-transform duration-150 rounded-xl" href="#">
+<span class="material-symbols-outlined">air</span>
+<span class="font-label-sm text-label-sm mt-space-xs">Өнөөдөр</span>
+</a>
+<a aria-current="page" class="flex flex-col items-center justify-center bg-primary-fixed dark:bg-primary-container text-on-primary-fixed dark:text-on-primary-container rounded-xl px-space-md py-space-xs active:scale-95 transition-transform duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">map</span>
+<span class="font-label-sm text-label-sm mt-space-xs">Газрын зураг</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-space-md py-space-xs hover:bg-surface-container dark:hover:bg-surface-container-high active:scale-95 transition-transform duration-150 rounded-xl" href="#">
+<span class="material-symbols-outlined">health_and_safety</span>
+<span class="font-label-sm text-label-sm mt-space-xs">Зөвлөгөө</span>
+</a>
+<a class="flex flex-col items-center justify-center text-on-surface-variant dark:text-surface-variant px-space-md py-space-xs hover:bg-surface-container dark:hover:bg-surface-container-high active:scale-95 transition-transform duration-150 rounded-xl" href="#">
+<span class="material-symbols-outlined">shopping_bag</span>
+<span class="font-label-sm text-label-sm mt-space-xs">Бараа</span>
+</a>
+</nav>
+</div>
+</body></html>

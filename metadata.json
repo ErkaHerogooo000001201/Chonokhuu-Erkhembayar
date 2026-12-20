@@ -1,0 +1,10 @@
+{
+  "name": "Remix UB city\u0027s air pollution, weather check",
+  "description": "Our purpose is everyone\u0027s safety",
+  "requestFramePermissions": [
+    "geolocation"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

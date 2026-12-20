@@ -1,0 +1,593 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 1 / Global Safety Net: Default-deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // === Global Hardened Primitives ===
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateKey(dateKey) {
+      return dateKey is string && dateKey.size() == 10 && dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isValidInsightId(id) {
+      return id is string
+        && id.size() >= 14
+        && id.size() <= 128
+        && id.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}-[0-9]{2}-[a-zA-Z0-9_\\-]+-(Сайн|Дунд|Мэдрэмтгий бүлэгт муу|Муу|Маш муу|Аюултай)$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'erkhembayar1ch@gmail.com'
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAlertPrefs(prefs) {
+      return prefs is map
+        && prefs.keys().hasAll(['aqi150', 'morning08', 'windDrop'])
+        && prefs.keys().hasOnly(['aqi150', 'morning08', 'windDrop'])
+        && prefs.aqi150 is bool
+        && prefs.morning08 is bool
+        && prefs.windDrop is bool;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'medicalConditions',
+          'savedStationIds',
+          'colorTheme',
+          'alertPrefs',
+          'selectedStationId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'medicalConditions',
+          'savedStationIds',
+          'colorTheme',
+          'alertPrefs',
+          'selectedStationId',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && data.displayName is string
+        && data.displayName.size() <= 100
+        && data.medicalConditions is list
+        && data.medicalConditions.size() >= 1
+        && data.medicalConditions.size() <= 7
+        && data.medicalConditions[0] is string
+        && data.medicalConditions[0].size() <= 32
+        && data.medicalConditions.hasOnly([
+          'none',
+          'asthma',
+          'heart',
+          'respiratory',
+          'allergy',
+          'pregnancy',
+          'sensitive_family'
+        ])
+        && data.savedStationIds is list
+        && data.savedStationIds.size() <= 25
+        && (data.savedStationIds.size() == 0 || (data.savedStationIds[0] is string && data.savedStationIds[0].size() <= 80))
+        && data.colorTheme is string
+        && data.colorTheme.size() <= 20
+        && (data.colorTheme == 'original' || data.colorTheme == 'dark')
+        && isValidAlertPrefs(data.alertPrefs)
+        && data.selectedStationId is string
+        && data.selectedStationId.size() >= 1
+        && data.selectedStationId.size() <= 80
+        && data.selectedStationId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyHealthLog(data) {
+      return data.keys().hasAll([
+          'uid',
+          'dateKey',
+          'checkedProtection',
+          'selectedSymptoms',
+          'outdoorMins',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'dateKey',
+          'checkedProtection',
+          'selectedSymptoms',
+          'outdoorMins',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid.size() >= 1
+        && data.uid.size() <= 128
+        && data.uid.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.uid == request.auth.uid
+        && isValidDateKey(data.dateKey)
+        && data.checkedProtection is list
+        && data.checkedProtection.size() <= 5
+        && data.checkedProtection.hasOnly(['mask', 'purifier', 'windows'])
+        && data.selectedSymptoms is list
+        && data.selectedSymptoms.size() >= 1
+        && data.selectedSymptoms.size() <= 6
+        && data.selectedSymptoms[0] is string
+        && data.selectedSymptoms[0].size() <= 40
+        && data.outdoorMins is number
+        && data.outdoorMins >= 0
+        && data.outdoorMins <= 1440
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAirCache(data) {
+      return data.keys().hasAll(['stations', 'avgAqi', 'level', 'updatedAt'])
+        && data.keys().hasOnly(['stations', 'avgAqi', 'level', 'updatedAt'])
+        && data.stations is list
+        && data.stations.size() <= 100
+        && (data.stations.size() == 0 || data.stations[0] is map)
+        && data.avgAqi is number
+        && data.avgAqi >= 0
+        && data.avgAqi <= 1000
+        && data.level is string
+        && data.level.size() >= 1
+        && data.level.size() <= 60
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReading(data) {
+      return data.keys().hasAll(['avgAqi', 'level', 'stationCount', 'at'])
+        && data.keys().hasOnly(['avgAqi', 'level', 'stationCount', 'at'])
+        && data.avgAqi is number
+        && data.avgAqi >= 0
+        && data.avgAqi <= 1000
+        && data.level is string
+        && data.level.size() >= 1
+        && data.level.size() <= 60
+        && data.stationCount is number
+        && data.stationCount >= 0
+        && data.stationCount <= 200
+        && data.at is timestamp;
+    }
+
+    function isValidInsight(data) {
+      return data.keys().hasAll(['text', 'level', 'station', 'createdAt'])
+        && data.keys().hasOnly(['text', 'level', 'station', 'createdAt'])
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 1200
+        && data.level is string
+        && data.level.size() >= 1
+        && data.level.size() <= 60
+        && data.level in ['Сайн', 'Дунд', 'Мэдрэмтгий бүлэгт муу', 'Муу', 'Маш муу', 'Аюултай']
+        && data.station is string
+        && data.station.size() >= 1
+        && data.station.size() <= 140
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdLevels(levels) {
+      return levels is list
+        && levels.size() <= 6
+        && (levels.size() == 0 || (levels[0] is string && levels[0].size() <= 60))
+        && levels.hasOnly(['Сайн', 'Дунд', 'Мэдрэмтгий бүлэгт муу', 'Муу', 'Маш муу', 'Аюултай']);
+    }
+
+    function isValidAd(data) {
+      return data.keys().hasAll([
+          'partner',
+          'title',
+          'imageUrl',
+          'link',
+          'levels',
+          'active',
+          'views',
+          'clicks',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'partner',
+          'title',
+          'imageUrl',
+          'link',
+          'levels',
+          'active',
+          'views',
+          'clicks',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.partner is string
+        && data.partner.size() >= 1
+        && data.partner.size() <= 120
+        && data.title is string
+        && data.title.size() >= 1
+        && data.title.size() <= 140
+        && data.imageUrl is string
+        && data.imageUrl.size() <= 500
+        && (data.imageUrl.size() == 0 || data.imageUrl.matches('^https?://.*$'))
+        && data.link is string
+        && data.link.size() <= 500
+        && (data.link.size() == 0 || data.link.matches('^https?://.*$'))
+        && isValidAdLevels(data.levels)
+        && data.active is bool
+        && data.views is number
+        && data.views >= 0
+        && data.clicks is number
+        && data.clicks >= 0
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPushSubKeys(keys) {
+      return keys is map
+        && keys.keys().hasAll(['p256dh', 'auth'])
+        && keys.keys().hasOnly(['p256dh', 'auth'])
+        && keys.p256dh is string
+        && keys.p256dh.size() >= 1
+        && keys.p256dh.size() <= 300
+        && keys.auth is string
+        && keys.auth.size() >= 1
+        && keys.auth.size() <= 300;
+    }
+
+    function isValidPushSub(data) {
+      return data.keys().hasAll(['endpoint', 'keys', 'createdAt'])
+        && data.keys().hasOnly(['endpoint', 'keys', 'createdAt', 'station'])
+        && data.endpoint is string
+        && data.endpoint.size() >= 10
+        && data.endpoint.size() <= 1000
+        && data.endpoint.matches('^https://.*$')
+        && isValidPushSubKeys(data.keys)
+        && data.createdAt is timestamp
+        && (
+          !('station' in data)
+          || (
+            data.station is string
+            && data.station.size() >= 1
+            && data.station.size() <= 64
+            && data.station.matches('^[a-zA-Z0-9_\\-]+$')
+          )
+        );
+    }
+
+    function isValidSha256Hex(id) {
+      return id is string && id.size() == 64 && id.matches('^[a-fA-F0-9]{64}$');
+    }
+
+    function isValidPushToken(data) {
+      return data.keys().hasAll(['token', 'createdAt'])
+        && data.keys().hasOnly(['token', 'createdAt'])
+        && data.token is string
+        && data.token.size() >= 10
+        && data.token.size() <= 4096
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAlertState(data) {
+      return data.keys().hasAll(['lastLevel', 'lastSentAt', 'sent'])
+        && data.keys().hasOnly(['lastLevel', 'lastSentAt', 'sent'])
+        && data.lastLevel is string
+        && data.lastLevel.size() >= 1
+        && data.lastLevel.size() <= 60
+        && data.lastLevel in ['Сайн', 'Дунд', 'Мэдрэмтгий бүлэгт муу', 'Муу', 'Маш муу', 'Аюултай']
+        && data.lastSentAt is timestamp
+        && data.sent is number
+        && data.sent >= 0
+        && data.sent <= 1000000;
+    }
+
+    function isValidProduct(data) {
+      return data.keys().hasAll([
+          'name',
+          'category',
+          'price',
+          'stock',
+          'imageUrl',
+          'link',
+          'description',
+          'active',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'name',
+          'category',
+          'price',
+          'stock',
+          'imageUrl',
+          'link',
+          'description',
+          'active',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.name is string
+        && data.name.size() >= 1
+        && data.name.size() <= 140
+        && data.category is string
+        && data.category.size() >= 1
+        && data.category.size() <= 60
+        && data.category in ['Маск', 'Агаар цэвэршүүлэгч', 'Шүүлтүүр', 'Хэмжигч', 'Бусад']
+        && data.price is number
+        && data.price >= 0
+        && data.price <= 100000000
+        && data.stock is number
+        && data.stock >= 0
+        && data.stock <= 1000000
+        && data.imageUrl is string
+        && data.imageUrl.size() <= 500
+        && (data.imageUrl.size() == 0 || data.imageUrl.matches('^https?://.*$'))
+        && data.link is string
+        && data.link.size() <= 500
+        && (data.link.size() == 0 || data.link.matches('^https?://.*$'))
+        && data.description is string
+        && data.description.size() <= 800
+        && data.active is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // === Admin Registry (read-only self lookup) ===
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && isVerifiedUser() && request.auth.uid == adminId;
+      allow list, create, update, delete: if false;
+    }
+
+    // === Private User Preferences & Health Profile ===
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && request.auth.uid == userId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && request.auth.uid == userId
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName',
+          'medicalConditions',
+          'savedStationIds',
+          'colorTheme',
+          'alertPrefs',
+          'selectedStationId',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      // === Private Daily Protection Checklist & Symptom Log Subcollection ===
+      match /dailyLogs/{dateKey} {
+        allow get: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidDateKey(dateKey)
+          && request.auth.uid == userId
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow list: if isVerifiedUser()
+          && isValidId(userId)
+          && request.auth.uid == userId
+          && resource.data.uid == request.auth.uid;
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isValidDailyHealthLog(incoming())
+          && request.auth.uid == userId
+          && incoming().dateKey == dateKey
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidDateKey(dateKey)
+          && isValidDailyHealthLog(incoming())
+          && request.auth.uid == userId
+          && incoming().uid == existing().uid
+          && incoming().dateKey == existing().dateKey
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'checkedProtection',
+            'selectedSymptoms',
+            'outdoorMins',
+            'updatedAt'
+          ])
+          && exists(/databases/$(database)/documents/users/$(userId));
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidDateKey(dateKey)
+          && request.auth.uid == userId
+          && exists(/databases/$(database)/documents/users/$(userId));
+      }
+    }
+
+    // === Public Cached Air Quality Snapshot (api/air.js) ===
+    match /cache/{cacheId} {
+      allow get: if isValidId(cacheId);
+      allow list: if true;
+      allow create: if isValidId(cacheId)
+        && isValidAirCache(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(cacheId)
+        && isValidAirCache(incoming())
+        && incoming().updatedAt == request.time
+        && request.time > existing().updatedAt + duration.value(5, 'm');
+      allow delete: if false;
+    }
+
+    // === Append-Only Historical Citywide AQI Readings (24h Chart) ===
+    match /readings/{readingId} {
+      allow get: if isValidId(readingId);
+      allow list: if true;
+      allow create: if isValidId(readingId)
+        && isValidReading(incoming())
+        && incoming().at == request.time;
+      allow update, delete: if false;
+    }
+
+    // === Append-Only Per-Station AI Air Quality Insights (api/insight.js) ===
+    match /insights/{insightId} {
+      allow get: if isValidInsightId(insightId);
+      allow list: if isAdmin();
+      allow create: if isValidInsightId(insightId)
+        && isValidInsight(incoming())
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // === Admin-Managed Partner Ads with Atomic +1 Counters ===
+    match /ads/{adId} {
+      allow get: if isValidId(adId) && (existing().active == true || isAdmin());
+      allow list: if existing().active == true || isAdmin();
+      allow create: if isValidId(adId)
+        && isAdmin()
+        && isValidAd(incoming())
+        && incoming().views == 0
+        && incoming().clicks == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(adId)
+        && isValidAd(incoming())
+        && incoming().createdAt == existing().createdAt
+        && (
+          (
+            isAdmin()
+            && incoming().views == existing().views
+            && incoming().clicks == existing().clicks
+            && incoming().updatedAt == request.time
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'partner',
+              'title',
+              'imageUrl',
+              'link',
+              'levels',
+              'active',
+              'updatedAt'
+            ])
+          )
+          || (
+            existing().active == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['views'])
+            && incoming().views == existing().views + 1
+          )
+          || (
+            existing().active == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['clicks'])
+            && incoming().clicks == existing().clicks + 1
+          )
+        );
+      allow delete: if false;
+    }
+
+    // === Web Push Subscriptions (api/alert.js + browser PushManager) ===
+    match /pushSubs/{subId} {
+      allow get: if isValidId(subId);
+      allow list: if true;
+      allow create: if isValidId(subId)
+        && isValidPushSub(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(subId);
+    }
+
+    // === Firebase Cloud Messaging (FCM) Tokens ===
+    match /pushTokens/{tokenId} {
+      allow get, list: if false;
+      allow create: if isValidId(tokenId)
+        && isValidSha256Hex(tokenId)
+        && isValidPushToken(incoming())
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(tokenId) && isValidSha256Hex(tokenId);
+    }
+
+    // === Alert Dispatch Cooldown State (alerts/state) ===
+    match /alerts/{alertId} {
+      allow get: if alertId == 'state';
+      allow list: if false;
+      allow create: if alertId == 'state'
+        && isValidAlertState(incoming())
+        && incoming().lastSentAt == request.time;
+      allow update: if alertId == 'state'
+        && isValidAlertState(incoming())
+        && incoming().lastSentAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'lastLevel',
+          'lastSentAt',
+          'sent'
+        ]);
+      allow delete: if false;
+    }
+
+    // === Admin-Only Product Catalog (Separate Admin Site) ===
+    match /products/{productId} {
+      allow get: if isValidId(productId) && isAdmin();
+      allow list: if isAdmin();
+      allow create: if isValidId(productId)
+        && isAdmin()
+        && isValidProduct(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(productId)
+        && isAdmin()
+        && isValidProduct(incoming())
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name',
+          'category',
+          'price',
+          'stock',
+          'imageUrl',
+          'link',
+          'description',
+          'active',
+          'updatedAt'
+        ]);
+      allow delete: if isValidId(productId) && isAdmin();
+    }
+  }
+}

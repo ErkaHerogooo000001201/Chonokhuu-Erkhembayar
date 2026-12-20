@@ -1,0 +1,531 @@
+{
+  "entities": {
+    "AlertPreferences": {
+      "title": "AlertPreferences",
+      "description": "User air quality alert notification preferences",
+      "type": "object",
+      "properties": {
+        "aqi150": {
+          "type": "boolean",
+          "description": "Notify when AQI exceeds personalized danger limit"
+        },
+        "morning08": {
+          "type": "boolean",
+          "description": "Daily morning 08:00 AM air quality briefing"
+        },
+        "windDrop": {
+          "type": "boolean",
+          "description": "Notify when wind speed drops and smoke accumulates"
+        }
+      },
+      "required": ["aqi150", "morning08", "windDrop"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user settings, medical sensitivity conditions, saved stations, and alert toggles",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "User display name"
+        },
+        "medicalConditions": {
+          "type": "array",
+          "description": "Selected medical sensitivity condition IDs (max 7 items)"
+        },
+        "savedStationIds": {
+          "type": "array",
+          "description": "Bookmarked Ulaanbaatar station IDs (max 25 items)"
+        },
+        "colorTheme": {
+          "type": "string",
+          "enum": ["original", "dark"],
+          "maxLength": 20,
+          "description": "Selected UI color theme"
+        },
+        "alertPrefs": {
+          "type": "object",
+          "$ref": "#/entities/AlertPreferences",
+          "description": "Notification toggle switches"
+        },
+        "selectedStationId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Last selected station ID"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "medicalConditions",
+        "savedStationIds",
+        "colorTheme",
+        "alertPrefs",
+        "selectedStationId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyHealthLog": {
+      "title": "DailyHealthLog",
+      "description": "Daily protection checklist, outdoor exposure duration, and symptom quick log",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Owner Firebase Auth UID"
+        },
+        "dateKey": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "description": "Local calendar date YYYY-MM-DD"
+        },
+        "checkedProtection": {
+          "type": "array",
+          "description": "Completed daily protection checklist item IDs (max 5 items)"
+        },
+        "selectedSymptoms": {
+          "type": "array",
+          "description": "Logged symptom labels for the day (max 6 items)"
+        },
+        "outdoorMins": {
+          "type": "number",
+          "description": "Planned outdoor minutes (0 to 1440)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "uid",
+        "dateKey",
+        "checkedProtection",
+        "selectedSymptoms",
+        "outdoorMins",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AirCache": {
+      "title": "AirCache",
+      "description": "Cached Ulaanbaatar WAQI air quality snapshot refreshed by /api/air",
+      "type": "object",
+      "properties": {
+        "stations": {
+          "type": "array",
+          "description": "Filtered WAQI monitoring stations (max 100 items)"
+        },
+        "avgAqi": {
+          "type": "number",
+          "description": "Citywide average AQI (0 to 1000)"
+        },
+        "level": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Citywide AQI level label"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the cached snapshot"
+        }
+      },
+      "required": ["stations", "avgAqi", "level", "updatedAt"]
+    },
+    "AirReading": {
+      "title": "AirReading",
+      "description": "Historical citywide average AQI snapshot for 24-hour trend chart",
+      "type": "object",
+      "properties": {
+        "avgAqi": {
+          "type": "number",
+          "description": "Citywide average AQI (0 to 1000)"
+        },
+        "level": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "AQI level label"
+        },
+        "stationCount": {
+          "type": "number",
+          "description": "Number of stations included in average"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of reading"
+        }
+      },
+      "required": ["avgAqi", "level", "stationCount", "at"]
+    },
+    "AirInsight": {
+      "title": "AirInsight",
+      "description": "Immutable per-station AI-generated air quality advice keyed by date-hour-uid-level",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1200,
+          "description": "3-sentence Mongolian air quality advice text"
+        },
+        "level": {
+          "type": "string",
+          "enum": ["Сайн", "Дунд", "Мэдрэмтгий бүлэгт муу", "Муу", "Маш муу", "Аюултай"],
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Code-calculated AQI level label"
+        },
+        "station": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Monitoring station name"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        }
+      },
+      "required": ["text", "level", "station", "createdAt"]
+    },
+    "AdItem": {
+      "title": "AdItem",
+      "description": "Promoted partner ad item with AQI level targeting, admin management, and atomic view/click counters",
+      "type": "object",
+      "properties": {
+        "partner": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Partner / sponsor organization name"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Ad headline"
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "pattern": "^(https?://.*)?$",
+          "description": "Optional ad image URL (http or https)"
+        },
+        "link": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "pattern": "^(https?://.*)?$",
+          "description": "Optional destination URL (http or https)"
+        },
+        "levels": {
+          "type": "array",
+          "description": "Target AQI level labels (max 6 items from Сайн..Аюултай)"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether ad is publicly active"
+        },
+        "views": {
+          "type": "number",
+          "description": "Impression counter (server-enforced read-only to admins)"
+        },
+        "clicks": {
+          "type": "number",
+          "description": "Click counter (server-enforced read-only to admins)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "partner",
+        "title",
+        "imageUrl",
+        "link",
+        "levels",
+        "active",
+        "views",
+        "clicks",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PushSubscriptionKeys": {
+      "title": "PushSubscriptionKeys",
+      "description": "Web Push encryption keys generated by the browser PushManager",
+      "type": "object",
+      "properties": {
+        "p256dh": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Base64url-encoded P-256 public key"
+        },
+        "auth": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300,
+          "description": "Base64url-encoded authentication secret"
+        }
+      },
+      "required": ["p256dh", "auth"]
+    },
+    "PushSubscription": {
+      "title": "PushSubscription",
+      "description": "Anonymous Web Push subscription keyed by SHA-256 hex digest of endpoint URL",
+      "type": "object",
+      "properties": {
+        "endpoint": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 1000,
+          "pattern": "^https://.*$",
+          "description": "Push service endpoint URL"
+        },
+        "keys": {
+          "type": "object",
+          "$ref": "#/entities/PushSubscriptionKeys",
+          "description": "Web Push p256dh and auth encryption keys"
+        },
+        "station": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Nearest monitoring station UID (GPS coordinates are never persisted)"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        }
+      },
+      "required": ["endpoint", "keys", "createdAt"]
+    },
+    "PushToken": {
+      "title": "PushToken",
+      "description": "Firebase Cloud Messaging (FCM) web push token keyed by SHA-256 hex digest of token",
+      "type": "object",
+      "properties": {
+        "token": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 4096,
+          "description": "FCM registration token"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        }
+      },
+      "required": ["token", "createdAt"]
+    },
+    "AlertState": {
+      "title": "AlertState",
+      "description": "Server alert dispatch cooldown state stored at /alerts/state",
+      "type": "object",
+      "properties": {
+        "lastLevel": {
+          "type": "string",
+          "enum": ["Сайн", "Дунд", "Мэдрэмтгий бүлэгт муу", "Муу", "Маш муу", "Аюултай"],
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "AQI level of the last dispatched alert batch"
+        },
+        "lastSentAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the last dispatched alert batch"
+        },
+        "sent": {
+          "type": "number",
+          "description": "Number of notifications sent in the last batch"
+        }
+      },
+      "required": ["lastLevel", "lastSentAt", "sent"]
+    },
+    "ProductItem": {
+      "title": "ProductItem",
+      "description": "Admin-only air quality protection product catalog item",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Product name"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Маск", "Агаар цэвэршүүлэгч", "Шүүлтүүр", "Хэмжигч", "Бусад"],
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Product category"
+        },
+        "price": {
+          "type": "number",
+          "description": "Product price in MNT (0 to 100000000)"
+        },
+        "stock": {
+          "type": "number",
+          "description": "Available inventory quantity (0 to 1000000)"
+        },
+        "imageUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "pattern": "^(https?://.*)?$",
+          "description": "Optional product image URL"
+        },
+        "link": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "pattern": "^(https?://.*)?$",
+          "description": "Optional external product link"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 800,
+          "description": "Optional product description"
+        },
+        "active": {
+          "type": "boolean",
+          "description": "Whether the product is active in the admin catalog"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last update timestamp"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "price",
+        "stock",
+        "imageUrl",
+        "link",
+        "description",
+        "active",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserProfile"
+      },
+      "description": "Private user settings, medical conditions, saved stations, and notification toggles"
+    },
+    "/users/{userId}/dailyLogs/{dateKey}": {
+      "schema": {
+        "$ref": "#/entities/DailyHealthLog"
+      },
+      "description": "Private daily protection checklist, outdoor exposure minutes, and symptom quick log per user and calendar date"
+    },
+    "/cache/{cacheId}": {
+      "schema": {
+        "$ref": "#/entities/AirCache"
+      },
+      "description": "Cached Ulaanbaatar WAQI snapshot stored at /cache/latest with 5-minute write cooldown"
+    },
+    "/readings/{readingId}": {
+      "schema": {
+        "$ref": "#/entities/AirReading"
+      },
+      "description": "Append-only historical city average AQI readings for 24-hour trend chart"
+    },
+    "/insights/{insightId}": {
+      "schema": {
+        "$ref": "#/entities/AirInsight"
+      },
+      "description": "Append-only AI air quality insight summaries"
+    },
+    "/ads/{adId}": {
+      "schema": {
+        "$ref": "#/entities/AdItem"
+      },
+      "description": "Publicly active ads with admin-only authoring and strict +1 view/click counter updates"
+    },
+    "/pushSubs/{subId}": {
+      "schema": {
+        "$ref": "#/entities/PushSubscription"
+      },
+      "description": "Web Push subscriptions keyed by SHA-256 hex digest of endpoint with optional nearest station UID"
+    },
+    "/pushTokens/{tokenId}": {
+      "schema": {
+        "$ref": "#/entities/PushToken"
+      },
+      "description": "FCM push tokens keyed by SHA-256 hex digest of token; create and delete allowed, read and update denied"
+    },
+    "/alerts/{alertId}": {
+      "schema": {
+        "$ref": "#/entities/AlertState"
+      },
+      "description": "Push alert dispatch cooldown state stored at /alerts/state"
+    },
+    "/products/{productId}": {
+      "schema": {
+        "$ref": "#/entities/ProductItem"
+      },
+      "description": "Admin-only product catalog managed exclusively on the separate admin site"
+    }
+  }
+}

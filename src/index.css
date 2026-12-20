@@ -1,0 +1,366 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-on-secondary-fixed-variant: var(--theme-on-secondary-fixed-variant);
+  --color-primary-fixed: var(--theme-primary-fixed);
+  --color-secondary-container: var(--theme-secondary-container);
+  --color-surface-bright: var(--theme-surface-bright);
+  --color-surface-variant: var(--theme-surface-variant);
+  --color-error-container: var(--theme-error-container);
+  --color-tertiary-fixed-dim: var(--theme-tertiary-fixed-dim);
+  --color-on-primary: var(--theme-on-primary);
+  --color-outline: var(--theme-outline);
+  --color-on-surface-variant: var(--theme-on-surface-variant);
+  --color-on-error: var(--theme-on-error);
+  --color-surface-container: var(--theme-surface-container);
+  --color-tertiary: var(--theme-tertiary);
+  --color-inverse-primary: var(--theme-inverse-primary);
+  --color-secondary-fixed-dim: var(--theme-secondary-fixed-dim);
+  --color-on-primary-fixed: var(--theme-on-primary-fixed);
+  --color-on-secondary: var(--theme-on-secondary);
+  --color-surface-tint: var(--theme-surface-tint);
+  --color-background: var(--theme-background);
+  --color-surface-container-lowest: var(--theme-surface-container-lowest);
+  --color-error: var(--theme-error);
+  --color-primary: var(--theme-primary);
+  --color-on-primary-container: var(--theme-on-primary-container);
+  --color-on-secondary-container: var(--theme-on-secondary-container);
+  --color-secondary-fixed: var(--theme-secondary-fixed);
+  --color-surface-container-high: var(--theme-surface-container-high);
+  --color-surface-dim: var(--theme-surface-dim);
+  --color-on-tertiary-container: var(--theme-on-tertiary-container);
+  --color-on-error-container: var(--theme-on-error-container);
+  --color-surface-container-low: var(--theme-surface-container-low);
+  --color-on-surface: var(--theme-on-surface);
+  --color-on-background: var(--theme-on-background);
+  --color-primary-fixed-dim: var(--theme-primary-fixed-dim);
+  --color-on-primary-fixed-variant: var(--theme-on-primary-fixed-variant);
+  --color-tertiary-fixed: var(--theme-tertiary-fixed);
+  --color-primary-container: var(--theme-primary-container);
+  --color-surface: var(--theme-surface);
+  --color-tertiary-container: var(--theme-tertiary-container);
+  --color-on-tertiary: var(--theme-on-tertiary);
+  --color-on-tertiary-fixed: var(--theme-on-tertiary-fixed);
+  --color-inverse-on-surface: var(--theme-inverse-on-surface);
+  --color-secondary: var(--theme-secondary);
+  --color-on-tertiary-fixed-variant: var(--theme-on-tertiary-fixed-variant);
+  --color-surface-container-highest: var(--theme-surface-container-highest);
+  --color-outline-variant: var(--theme-outline-variant);
+  --color-on-secondary-fixed: var(--theme-on-secondary-fixed);
+  --color-inverse-surface: var(--theme-inverse-surface);
+
+  /* Neon & AQI Semantic Tokens */
+  --color-electric-cyan: var(--neon-cyan);
+  --color-electric-cyan-text: var(--neon-cyan-text);
+  --color-neon-magenta: var(--neon-magenta);
+  --color-neon-magenta-text: var(--neon-magenta-text);
+  --color-vivid-lime: var(--neon-lime);
+  --color-vivid-lime-text: var(--neon-lime-text);
+  --color-glowing-amber: var(--neon-amber);
+  --color-glowing-amber-text: var(--neon-amber-text);
+  --color-deep-violet: var(--neon-violet);
+  --color-deep-violet-text: var(--neon-violet-text);
+  --color-hot-coral: var(--neon-coral);
+  --color-hot-coral-text: var(--neon-coral-text);
+  --color-aqi-good: var(--aqi-good);
+  --color-aqi-moderate: var(--aqi-moderate);
+  --color-aqi-sensitive: var(--aqi-sensitive);
+  --color-aqi-unhealthy: var(--aqi-unhealthy);
+  --color-aqi-hazardous: var(--aqi-hazardous);
+
+  --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+/* === ЦАГААН НЕОН (White Neon - Light Mode) === */
+:root,
+[data-color-theme="original"] {
+  --theme-primary: #0091a8;
+  --theme-primary-container: #00e5ff;
+  --theme-primary-fixed: #cffafe;
+  --theme-primary-fixed-dim: #00e5ff;
+  --theme-on-primary: #0f172a;
+  --theme-on-primary-container: #0f172a;
+  --theme-on-primary-fixed: #0f172a;
+  --theme-on-primary-fixed-variant: #004f54;
+  --theme-inverse-primary: #00e5ff;
+  --theme-surface-tint: #00e5ff;
+
+  --theme-secondary: #d9006b;
+  --theme-secondary-container: #ff4a8d;
+  --theme-secondary-fixed: #ffd9e6;
+  --theme-secondary-fixed-dim: #ffb1c4;
+  --theme-on-secondary: #ffffff;
+  --theme-on-secondary-container: #590028;
+  --theme-on-secondary-fixed: #3f001a;
+  --theme-on-secondary-fixed-variant: #8f0044;
+
+  --theme-tertiary: #5c2dd5;
+  --theme-tertiary-container: #e4d2ff;
+  --theme-tertiary-fixed: #ebdcff;
+  --theme-tertiary-fixed-dim: #d4bbff;
+  --theme-on-tertiary: #ffffff;
+  --theme-on-tertiary-container: #4a00b3;
+  --theme-on-tertiary-fixed: #260059;
+  --theme-on-tertiary-fixed-variant: #5c00c3;
+
+  --theme-error: #c81042;
+  --theme-error-container: #ffe4eb;
+  --theme-on-error: #ffffff;
+  --theme-on-error-container: #8f002b;
+
+  --theme-background: #f8fafc;
+  --theme-surface: #f8fafc;
+  --theme-surface-bright: #ffffff;
+  --theme-surface-dim: #e2e8f0;
+  --theme-surface-container-lowest: #ffffff;
+  --theme-surface-container-low: #f1f5f9;
+  --theme-surface-container: #e9eff5;
+  --theme-surface-container-high: #e2e8f0;
+  --theme-surface-container-highest: #cbd5e1;
+  --theme-surface-variant: #e2e8f0;
+
+  --theme-on-surface: #0f172a;
+  --theme-on-background: #0f172a;
+  --theme-on-surface-variant: #475569;
+  --theme-outline: #64748b;
+  --theme-outline-variant: #cbd5e1;
+  --theme-inverse-surface: #0f172a;
+  --theme-inverse-on-surface: #f8fafc;
+
+  /* Neon Tokens calibrated for high-contrast Light Surfaces */
+  --neon-cyan: #00e5ff;
+  --neon-cyan-text: #007d91;
+  --neon-magenta: #ff007f;
+  --neon-magenta-text: #c20060;
+  --neon-lime: #00e676;
+  --neon-lime-text: #008242;
+  --neon-amber: #ffab00;
+  --neon-amber-text: #9a5b00;
+  --neon-violet: #7c4dff;
+  --neon-violet-text: #5b2de0;
+  --neon-coral: #ff1744;
+  --neon-coral-text: #c81042;
+
+  --aqi-good: #00c853;
+  --aqi-moderate: #d49600;
+  --aqi-sensitive: #e65100;
+  --aqi-unhealthy: #e10044;
+  --aqi-hazardous: #7c3aed;
+}
+
+/* === НЕОН ХАРАНХУЙ (Neon Dark Mode) === */
+[data-color-theme="dark"],
+.dark {
+  --theme-primary: #00f0ff;
+  --theme-primary-container: #00f0ff;
+  --theme-primary-fixed: #00363d;
+  --theme-primary-fixed-dim: #00dbe9;
+  --theme-on-primary: #002022;
+  --theme-on-primary-container: #002022;
+  --theme-on-primary-fixed: #dbfcff;
+  --theme-on-primary-fixed-variant: #7df4ff;
+  --theme-inverse-primary: #006970;
+  --theme-surface-tint: #00dbe9;
+
+  --theme-secondary: #ff6aa8;
+  --theme-secondary-container: #ff4a8d;
+  --theme-secondary-fixed: #401024;
+  --theme-secondary-fixed-dim: #ffb1c4;
+  --theme-on-secondary: #4a0020;
+  --theme-on-secondary-container: #ffe2ec;
+  --theme-on-secondary-fixed: #ffd9e1;
+  --theme-on-secondary-fixed-variant: #ffb1c4;
+
+  --theme-tertiary: #c49eff;
+  --theme-tertiary-container: #35166b;
+  --theme-tertiary-fixed: #2a1452;
+  --theme-tertiary-fixed-dim: #d4bbff;
+  --theme-on-tertiary: #260059;
+  --theme-on-tertiary-container: #ebdcff;
+  --theme-on-tertiary-fixed: #ebdcff;
+  --theme-on-tertiary-fixed-variant: #d4bbff;
+
+  --theme-error: #ff5c77;
+  --theme-error-container: #4d1020;
+  --theme-on-error: #41000d;
+  --theme-on-error-container: #ffdad6;
+
+  --theme-background: #0f131d;
+  --theme-surface: #0f131d;
+  --theme-surface-bright: #353944;
+  --theme-surface-dim: #0a0e18;
+  --theme-surface-container-lowest: #0a0e18;
+  --theme-surface-container-low: #171b26;
+  --theme-surface-container: #1c1f2a;
+  --theme-surface-container-high: #262a35;
+  --theme-surface-container-highest: #313540;
+  --theme-surface-variant: #313540;
+
+  --theme-on-surface: #dfe2f1;
+  --theme-on-background: #dfe2f1;
+  --theme-on-surface-variant: #b9cacb;
+  --theme-outline: #849495;
+  --theme-outline-variant: #3b494b;
+  --theme-inverse-surface: #dfe2f1;
+  --theme-inverse-on-surface: #171b26;
+
+  /* Neon Tokens for Dark Void Surfaces */
+  --neon-cyan: #00f0ff;
+  --neon-cyan-text: #00f0ff;
+  --neon-magenta: #ff007f;
+  --neon-magenta-text: #ff5ca8;
+  --neon-lime: #a6ff00;
+  --neon-lime-text: #a6ff00;
+  --neon-amber: #ffb800;
+  --neon-amber-text: #ffb800;
+  --neon-violet: #7a00ff;
+  --neon-violet-text: #d4bbff;
+  --neon-coral: #ff3d5a;
+  --neon-coral-text: #ff5c77;
+
+  --aqi-good: #00ff9d;
+  --aqi-moderate: #faff00;
+  --aqi-sensitive: #ff6b00;
+  --aqi-unhealthy: #ff003c;
+  --aqi-hazardous: #9d00ff;
+}
+
+@layer base {
+  html,
+  body {
+    font-family: var(--font-sans);
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
+    min-height: 100dvh;
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Neon Surface Glow Utilities */
+.neon-glow-cyan {
+  box-shadow: 0 4px 20px rgba(0, 229, 255, 0.14);
+}
+.dark .neon-glow-cyan {
+  box-shadow: 0 0 22px rgba(0, 240, 255, 0.16);
+}
+
+.neon-glow-lime {
+  box-shadow: 0 4px 18px rgba(0, 230, 118, 0.14);
+}
+.dark .neon-glow-lime {
+  box-shadow: 0 0 18px rgba(166, 255, 0, 0.14);
+}
+
+.neon-glow-amber {
+  box-shadow: 0 4px 20px rgba(255, 171, 0, 0.16);
+}
+.dark .neon-glow-amber {
+  box-shadow: 0 0 20px rgba(255, 184, 0, 0.15);
+}
+
+.neon-glow-magenta {
+  box-shadow: 0 4px 20px rgba(255, 0, 127, 0.14);
+}
+.dark .neon-glow-magenta {
+  box-shadow: 0 0 20px rgba(255, 0, 127, 0.18);
+}
+
+.neon-glow-violet {
+  box-shadow: 0 4px 20px rgba(124, 77, 255, 0.14);
+}
+.dark .neon-glow-violet {
+  box-shadow: 0 0 20px rgba(157, 0, 255, 0.18);
+}
+
+.glow-urgent {
+  box-shadow: 0 4px 20px rgba(255, 23, 68, 0.14);
+}
+.dark .glow-urgent {
+  box-shadow: 0 0 22px rgba(255, 0, 60, 0.2);
+}
+
+/* Map Neon AQI Pins */
+.aqi-pin-good {
+  background-color: #00c853;
+  color: #062814;
+  border-color: #ffffff;
+  box-shadow: 0 4px 14px rgba(0, 200, 83, 0.45);
+}
+.dark .aqi-pin-good {
+  background-color: rgba(0, 255, 157, 0.22);
+  color: #00ff9d;
+  border-color: #00ff9d;
+  box-shadow: 0 0 18px rgba(0, 255, 157, 0.55), inset 0 0 8px rgba(0, 255, 157, 0.25);
+}
+
+.aqi-pin-moderate {
+  background-color: #ffb800;
+  color: #291800;
+  border-color: #ffffff;
+  box-shadow: 0 4px 14px rgba(255, 184, 0, 0.45);
+}
+.dark .aqi-pin-moderate {
+  background-color: rgba(255, 184, 0, 0.22);
+  color: #ffb800;
+  border-color: #ffb800;
+  box-shadow: 0 0 18px rgba(255, 184, 0, 0.55), inset 0 0 8px rgba(255, 184, 0, 0.25);
+}
+
+.aqi-pin-sensitive {
+  background-color: #ff6b00;
+  color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 4px 14px rgba(255, 107, 0, 0.45);
+}
+.dark .aqi-pin-sensitive {
+  background-color: rgba(255, 107, 0, 0.24);
+  color: #ff9a42;
+  border-color: #ff6b00;
+  box-shadow: 0 0 18px rgba(255, 107, 0, 0.55), inset 0 0 8px rgba(255, 107, 0, 0.28);
+}
+
+.aqi-pin-unhealthy {
+  background-color: #ff0055;
+  color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 4px 16px rgba(255, 0, 85, 0.45);
+}
+.dark .aqi-pin-unhealthy {
+  background-color: rgba(255, 0, 127, 0.24);
+  color: #ff5ca8;
+  border-color: #ff007f;
+  box-shadow: 0 0 18px rgba(255, 0, 127, 0.6), inset 0 0 8px rgba(255, 0, 127, 0.32);
+}
+
+.aqi-pin-hazardous {
+  background-color: #7c3aed;
+  color: #ffffff;
+  border-color: #ffffff;
+  box-shadow: 0 4px 16px rgba(124, 58, 237, 0.45);
+}
+.dark .aqi-pin-hazardous {
+  background-color: rgba(157, 0, 255, 0.25);
+  color: #d4bbff;
+  border-color: #9d00ff;
+  box-shadow: 0 0 20px rgba(157, 0, 255, 0.65), inset 0 0 8px rgba(157, 0, 255, 0.35);
+}
+
+/* Neon Dark Ambient Background */
+.dark .neon-canvas-bg {
+  background-image:
+    radial-gradient(ellipse at top left, rgba(0, 240, 255, 0.11), transparent 50%),
+    radial-gradient(ellipse at bottom right, rgba(255, 0, 127, 0.1), transparent 50%);
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
