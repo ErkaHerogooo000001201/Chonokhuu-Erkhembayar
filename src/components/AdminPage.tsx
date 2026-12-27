@@ -75,8 +75,7 @@ function mapFirebaseAuthError(error: unknown): { message: string; isProviderDisa
   ) {
     return {
       isProviderDisabled: true,
-      message:
-        'Firebase Console дээр Email/Password нэвтрэлт идэвхгүй байна. Доорх "Google-ээр нэвтрэх" товчоор шууд нэвтэрнэ үү, эсвэл Firebase Console → Authentication → Sign-in method хэсгээс Email/Password-ийг асаана уу.',
+      message: `Firebase Console дээр Email/Password нэвтрэлт идэвхгүй байна${code ? ` (${code})` : ''}. Дээрх "Google-ээр нэвтрэх" товчоор шууд нэвтэрнэ үү, эсвэл Firebase Console → Authentication → Sign-in method хэсгээс Email/Password-ийг асаана уу.`,
     };
   }
   if (
