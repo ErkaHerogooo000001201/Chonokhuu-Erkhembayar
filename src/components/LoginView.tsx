@@ -11,6 +11,20 @@ interface LoginViewProps {
 
 const FIREBASE_AUTH_PROVIDERS_URL =
   'https://console.firebase.google.com/project/arboreal-advice-bxtlg/authentication/providers';
+const FIREBASE_AUTH_SETTINGS_URL =
+  'https://console.firebase.google.com/project/arboreal-advice-bxtlg/authentication/settings';
+
+function shouldShowFirebaseAuthLink(message: string): 'providers' | 'settings' | null {
+  if (message.includes('auth/unauthorized-domain')) return 'settings';
+  if (
+    message.includes('auth/operation-not-allowed') ||
+    message.includes('auth/configuration-not-found') ||
+    message.includes('auth/internal-error')
+  ) {
+    return 'providers';
+  }
+  return null;
+}
 
 function mapLoginError(error: unknown): { message: string; isProviderDisabled?: boolean } {
   const code =
@@ -46,10 +60,28 @@ function mapLoginError(error: unknown): { message: string; isProviderDisabled?: 
     return { message: 'Сүлжээний алдаа гарлаа. Интернэт холболтоо шалгана уу.' };
   }
   if (raw.includes('auth/unauthorized-domain')) {
-    return { message: 'Энэ домэйн Firebase Authentication жагсаалтад бүртгэгдээгүй байна.' };
+    const host =
+      typeof window !== 'undefined' && window.location?.hostname ? ` (${window.location.hostname})` : '';
+    return {
+      isProviderDisabled: true,
+      message: `Энэ домэйн${host} Firebase Authentication → Settings → Authorized domains жагсаалтад бүртгэгдээгүй байна (${code || 'auth/unauthorized-domain'}).`,
+    };
+  }
+  if (raw.includes('auth/configuration-not-found')) {
+    return {
+      isProviderDisabled: true,
+      message: `Firebase Authentication тохиргоо олдсонгүй (${code || 'auth/configuration-not-found'}).`,
+    };
+  }
+  if (raw.includes('auth/account-exists-with-different-credential')) {
+    return {
+      message: 'Энэ имэйл өөр нэвтрэх аргаар бүртгэгдсэн байна. Google-ээр нэвтэрч үзнэ үү.',
+    };
   }
   return {
-    message: 'Нэвтэрч чадсангүй. Google-ээр нэвтрэх эсвэл зочноор үргэлжлүүлнэ үү.',
+    message: code
+      ? `Нэвтэрч чадсангүй (${code}). Google-ээр нэвтрэх эсвэл зочноор үргэлжлүүлнэ үү.`
+      : 'Нэвтэрч чадсангүй. Google-ээр нэвтрэх эсвэл зочноор үргэлжлүүлнэ үү.',
   };
 }
 
@@ -95,7 +127,7 @@ export function LoginView({ previewStation, onContinueAsVisitor }: LoginViewProp
     }
   };
 
-  const activeError = localError ?? authError;
+  const googleAuthLink = authError ? shouldShowFirebaseAuthLink(authError) : null;
 
   return (
     <div className="min-h-dvh w-full bg-surface text-on-surface grid grid-cols-1 lg:grid-cols-12 items-stretch">
@@ -201,6 +233,34 @@ export function LoginView({ previewStation, onContinueAsVisitor }: LoginViewProp
             <span>Google-ээр нэвтрэх</span>
           </button>
 
+          {authError && (
+            <div
+              role="alert"
+              className="rounded-xl bg-aqi-unhealthy/10 border border-hot-coral/40 px-3 py-2.5 text-xs text-neon-magenta-text leading-relaxed space-y-1.5"
+            >
+              <p>{authError}</p>
+              {googleAuthLink && (
+                <a
+                  href={
+                    googleAuthLink === 'settings'
+                      ? FIREBASE_AUTH_SETTINGS_URL
+                      : FIREBASE_AUTH_PROVIDERS_URL
+                  }
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-semibold underline text-electric-cyan-text"
+                >
+                  <span>
+                    {googleAuthLink === 'settings'
+                      ? 'Firebase Authorized domains нээх'
+                      : 'Firebase Sign-in method нээх'}
+                  </span>
+                  <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                </a>
+              )}
+            </div>
+          )}
+
           <div className="flex items-center gap-3 text-xs text-on-surface-variant">
             <span className="flex-1 h-px bg-outline-variant/60" />
             <span>эсвэл имэйлээр</span>
@@ -260,20 +320,28 @@ export function LoginView({ previewStation, onContinueAsVisitor }: LoginViewProp
               </div>
             </div>
 
-            {activeError && (
+            {localError && (
               <div
                 role="alert"
                 className="rounded-xl bg-aqi-unhealthy/10 border border-hot-coral/40 px-3 py-2.5 text-xs text-neon-magenta-text leading-relaxed space-y-1"
               >
-                <p>{activeError}</p>
+                <p>{localError}</p>
                 {isPasswordDisabled && (
                   <a
-                    href={FIREBASE_AUTH_PROVIDERS_URL}
+                    href={
+                      localError.includes('auth/unauthorized-domain')
+                        ? FIREBASE_AUTH_SETTINGS_URL
+                        : FIREBASE_AUTH_PROVIDERS_URL
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-semibold underline text-electric-cyan-text"
                   >
-                    <span>Firebase Sign-in method нээх</span>
+                    <span>
+                      {localError.includes('auth/unauthorized-domain')
+                        ? 'Firebase Authorized domains нээх'
+                        : 'Firebase Sign-in method нээх'}
+                    </span>
                     <ExternalLink className="w-3 h-3" aria-hidden="true" />
                   </a>
                 )}

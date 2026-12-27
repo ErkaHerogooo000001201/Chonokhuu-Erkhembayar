@@ -104,9 +104,22 @@ function mapFirebaseAuthError(error: unknown): { message: string; isProviderDisa
     return { message: 'Энэ бүртгэл түр хаагдсан байна.' };
   }
   if (raw.includes('auth/unauthorized-domain')) {
+    const host =
+      typeof window !== 'undefined' && window.location?.hostname ? ` (${window.location.hostname})` : '';
     return {
-      message:
-        'Энэ домэйн Firebase Authentication → Settings → Authorized domains жагсаалтад бүртгэгдээгүй байна.',
+      isProviderDisabled: true,
+      message: `Энэ домэйн${host} Firebase Authentication → Settings → Authorized domains жагсаалтад бүртгэгдээгүй байна (${code || 'auth/unauthorized-domain'}).`,
+    };
+  }
+  if (raw.includes('auth/configuration-not-found')) {
+    return {
+      isProviderDisabled: true,
+      message: `Firebase Authentication тохиргоо олдсонгүй (${code || 'auth/configuration-not-found'}).`,
+    };
+  }
+  if (raw.includes('auth/account-exists-with-different-credential')) {
+    return {
+      message: 'Энэ имэйл өөр нэвтрэх аргаар бүртгэгдсэн байна. Google-ээр нэвтэрч үзнэ үү.',
     };
   }
   if (raw.includes('auth/network-request-failed')) {
@@ -121,6 +134,20 @@ function mapFirebaseAuthError(error: unknown): { message: string; isProviderDisa
 
 const FIREBASE_AUTH_PROVIDERS_URL =
   'https://console.firebase.google.com/project/arboreal-advice-bxtlg/authentication/providers';
+const FIREBASE_AUTH_SETTINGS_URL =
+  'https://console.firebase.google.com/project/arboreal-advice-bxtlg/authentication/settings';
+
+function shouldShowFirebaseAuthLink(message: string): 'providers' | 'settings' | null {
+  if (message.includes('auth/unauthorized-domain')) return 'settings';
+  if (
+    message.includes('auth/operation-not-allowed') ||
+    message.includes('auth/configuration-not-found') ||
+    message.includes('auth/internal-error')
+  ) {
+    return 'providers';
+  }
+  return null;
+}
 
 const EMPTY_AD_FORM: AdDraftPayload = {
   partner: '',
@@ -141,6 +168,7 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
     signInWithGoogle,
     signInWithEmail,
     resendVerificationEmail,
+    reloadCurrentUser,
     sendPasswordReset,
     signOutUser,
     checkIsAdmin,
@@ -171,9 +199,10 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
   const [isPasswordDisabled, setIsPasswordDisabled] = useState(false);
   const [isResetting, setIsResetting] = useState(false);
 
-  // Email verification resend helper (only shown if admin email is unverified)
+  // Email verification resend/recheck helper (only shown if admin email is unverified)
   const [verificationNotice, setVerificationNotice] = useState<string | null>(null);
   const [isResendingVerification, setIsResendingVerification] = useState(false);
+  const [isCheckingVerification, setIsCheckingVerification] = useState(false);
 
   // Dashboard, Products & Ads data state
   const [snapshot, setSnapshot] = useState<AdminDashboardSnapshot | null>(null);
@@ -307,11 +336,28 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
     setIsResendingVerification(true);
     try {
       await resendVerificationEmail();
-      setVerificationNotice('Баталгаажуулах имэйл илгээлээ. Имэйлээ шалгаад дахин нэвтэрнэ үү.');
+      setVerificationNotice('Баталгаажуулах имэйл илгээлээ. Имэйлээ шалгаад дахин шалгах товчийг дарна уу.');
     } catch {
       setVerificationNotice('Имэйл илгээж чадсангүй. Түр хүлээгээд дахин оролдоно уу.');
     } finally {
       setIsResendingVerification(false);
+    }
+  };
+
+  const handleRecheckVerification = async () => {
+    setVerificationNotice(null);
+    setIsCheckingVerification(true);
+    try {
+      const verified = await reloadCurrentUser();
+      if (verified) {
+        setAdminStatus('authorized');
+      } else {
+        setVerificationNotice('Имэйл хараахан баталгаажаагүй байна. Имэйл дэх холбоос дээрээ дараад дахин шалгана уу.');
+      }
+    } catch {
+      setVerificationNotice('Шалгаж чадсангүй. Дахин оролдоно уу.');
+    } finally {
+      setIsCheckingVerification(false);
     }
   };
 
@@ -489,26 +535,61 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
             }}
             className="w-full py-2.5 px-4 rounded-xl bg-surface-container border border-outline-variant hover:border-electric-cyan text-on-surface text-sm font-semibold active:scale-[0.99] transition-all cursor-pointer disabled:opacity-60 flex items-center justify-center gap-2.5"
           >
-            <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                fill="#4285F4"
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-              />
-            </svg>
-            <span>Google-ээр нэвтрэх</span>
+            {isSigningIn ? (
+              <Loader2 className="w-4 h-4 animate-spin text-electric-cyan-text" aria-hidden="true" />
+            ) : (
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#4285F4"
+                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
+                />
+                <path
+                  fill="#EA4335"
+                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
+                />
+              </svg>
+            )}
+            <span>{isSigningIn ? 'Нэвтэрч байна...' : 'Google-ээр нэвтрэх'}</span>
           </button>
+
+          {authError && (() => {
+            const googleLinkType = shouldShowFirebaseAuthLink(authError);
+            return (
+              <div
+                role="alert"
+                className="rounded-xl bg-aqi-unhealthy/12 border border-hot-coral/45 px-3 py-2.5 text-xs text-neon-magenta-text space-y-1.5 leading-relaxed"
+              >
+                <p>{authError}</p>
+                {googleLinkType && (
+                  <a
+                    href={
+                      googleLinkType === 'settings'
+                        ? FIREBASE_AUTH_SETTINGS_URL
+                        : FIREBASE_AUTH_PROVIDERS_URL
+                    }
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-semibold underline text-electric-cyan-text"
+                  >
+                    <span>
+                      {googleLinkType === 'settings'
+                        ? 'Firebase Authorized domains нээх'
+                        : 'Firebase Sign-in method нээх'}
+                    </span>
+                    <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                  </a>
+                )}
+              </div>
+            );
+          })()}
 
           <div className="flex items-center gap-3 text-[11px] text-on-surface-variant">
             <span className="h-px flex-1 bg-outline-variant/60" />
@@ -589,20 +670,28 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
               </div>
             )}
 
-            {(loginError || authError) && (
+            {loginError && (
               <div
                 role="alert"
                 className="rounded-xl bg-aqi-unhealthy/12 border border-hot-coral/45 px-3 py-2.5 text-xs text-neon-magenta-text space-y-1.5 leading-relaxed"
               >
-                <p>{loginError ?? authError}</p>
+                <p>{loginError}</p>
                 {isPasswordDisabled && (
                   <a
-                    href={FIREBASE_AUTH_PROVIDERS_URL}
+                    href={
+                      loginError.includes('auth/unauthorized-domain')
+                        ? FIREBASE_AUTH_SETTINGS_URL
+                        : FIREBASE_AUTH_PROVIDERS_URL
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 font-semibold underline text-electric-cyan-text"
                   >
-                    <span>Firebase Sign-in method нээх</span>
+                    <span>
+                      {loginError.includes('auth/unauthorized-domain')
+                        ? 'Firebase Authorized domains нээх'
+                        : 'Firebase Sign-in method нээх'}
+                    </span>
                     <ExternalLink className="w-3 h-3" aria-hidden="true" />
                   </a>
                 )}
@@ -669,20 +758,36 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
           </div>
 
           {isUnverifiedAdminEmail && (
-            <div className="rounded-xl bg-electric-cyan/10 border border-electric-cyan/35 p-3 text-left space-y-2">
-              <button
-                type="button"
-                disabled={isResendingVerification}
-                onClick={() => void handleResendVerification()}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-electric-cyan-text hover:underline cursor-pointer disabled:opacity-60"
-              >
-                <Mail className="w-3.5 h-3.5" aria-hidden="true" />
-                <span>
-                  {isResendingVerification
-                    ? 'Илгээж байна...'
-                    : 'Баталгаажуулах имэйл дахин илгээх'}
-                </span>
-              </button>
+            <div className="rounded-xl bg-electric-cyan/10 border border-electric-cyan/35 p-3 text-left space-y-2.5">
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={isResendingVerification}
+                  onClick={() => void handleResendVerification()}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-electric-cyan-text hover:underline cursor-pointer disabled:opacity-60"
+                >
+                  <Mail className="w-3.5 h-3.5" aria-hidden="true" />
+                  <span>
+                    {isResendingVerification
+                      ? 'Илгээж байна...'
+                      : 'Баталгаажуулах имэйл дахин илгээх'}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isCheckingVerification}
+                  onClick={() => void handleRecheckVerification()}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-on-surface hover:underline cursor-pointer disabled:opacity-60"
+                >
+                  <RefreshCw
+                    className={`w-3.5 h-3.5 ${isCheckingVerification ? 'animate-spin' : ''}`}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {isCheckingVerification ? 'Шалгаж байна...' : 'Баталгаажсан — дахин шалгах'}
+                  </span>
+                </button>
+              </div>
               {verificationNotice && (
                 <p className="text-[11px] text-on-surface leading-relaxed">{verificationNotice}</p>
               )}

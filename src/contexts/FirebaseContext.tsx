@@ -92,6 +92,71 @@ export function isAdminUser(user: User | null): boolean {
   return user.email?.trim().toLowerCase() === ADMIN_EMAIL;
 }
 
+export function getAuthErrorCode(error: unknown): string {
+  if (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof (error as { code?: unknown }).code === 'string'
+  ) {
+    return (error as { code: string }).code;
+  }
+  const msg = error instanceof Error ? error.message : String(error ?? '');
+  const match = msg.match(/\((auth\/[a-z0-9-]+)\)/i);
+  return match ? match[1] : '';
+}
+
+function mapGoogleAuthError(error: unknown): string | null {
+  const code = getAuthErrorCode(error);
+  const raw = `${code} ${error instanceof Error ? error.message : String(error ?? '')}`;
+  const hostname =
+    typeof window !== 'undefined' && window.location?.hostname
+      ? window.location.hostname
+      : '';
+
+  if (
+    raw.includes('auth/popup-closed-by-user') ||
+    raw.includes('auth/cancelled-popup-request')
+  ) {
+    return null;
+  }
+  if (raw.includes('auth/unauthorized-domain')) {
+    return hostname
+      ? `Энэ домэйн (${hostname}) Firebase Authentication → Settings → Authorized domains жагсаалтад бүртгэгдээгүй байна (${code || 'auth/unauthorized-domain'}).`
+      : `Энэ домэйн Firebase Authentication → Settings → Authorized domains жагсаалтад бүртгэгдээгүй байна (${code || 'auth/unauthorized-domain'}).`;
+  }
+  if (raw.includes('auth/operation-not-allowed')) {
+    return `Firebase Console дээр Google Sign-in идэвхгүй байна. Authentication → Sign-in method хэсгээс Google-ийг асаана уу (${code || 'auth/operation-not-allowed'}).`;
+  }
+  if (raw.includes('auth/configuration-not-found')) {
+    return `Firebase Authentication тохиргоо олдсонгүй (${code || 'auth/configuration-not-found'}). Firebase Console дээр Authentication-г эхлүүлнэ үү.`;
+  }
+  if (raw.includes('auth/popup-blocked')) {
+    return `Хөтөч Google нэвтрэх попап цонхыг хаалаа (${code || 'auth/popup-blocked'}). Попапыг зөвшөөрөөд эсвэл апп-ыг шинэ табаар нээгээд дахин оролдоно уу.`;
+  }
+  if (raw.includes('auth/operation-not-supported-in-this-environment')) {
+    return `Энэ хөтөч эсвэл iframe дотор попап нэвтрэлт дэмжигдэхгүй байна (${code}). Апп-ыг шинэ табаар нээгээд Google-ээр нэвтэрнэ үү.`;
+  }
+  if (raw.includes('auth/account-exists-with-different-credential')) {
+    return `Энэ имэйл өөр нэвтрэх аргаар бүртгэгдсэн байна (${code}). Имэйл/нууц үгээрээ нэвтэрнэ үү.`;
+  }
+  if (raw.includes('auth/user-disabled')) {
+    return `Энэ бүртгэл түр хаагдсан байна (${code}).`;
+  }
+  if (raw.includes('auth/web-storage-unsupported')) {
+    return `Хөтөчийн cookie/storage хаалттай тул Google нэвтрэлт ажиллахгүй байна (${code}). Cookie зөвшөөрөөд дахин оролдоно уу.`;
+  }
+  if (raw.includes('auth/network-request-failed')) {
+    return `Сүлжээний алдаа гарлаа (${code}). Интернэт холболтоо шалгаад дахин оролдоно уу.`;
+  }
+  if (raw.includes('auth/internal-error')) {
+    return `Google нэвтрэлтийн дотоод алдаа гарлаа (${code}). Firebase Console → Authentication → Sign-in method → Google (Support email болон OAuth тохиргоо)-оо шалгана уу.`;
+  }
+  return code
+    ? `Google бүртгэлээр нэвтэрч чадсангүй (${code}). Дахин оролдоно уу.`
+    : 'Google бүртгэлээр нэвтэрч чадсангүй. Попап цонхыг зөвшөөрөөд дахин оролдоно уу.';
+}
+
 const ALLOWED_MEDICAL_IDS = new Set<string>([
   'none',
   'asthma',
@@ -387,6 +452,7 @@ interface FirebaseContextValue {
   signInWithGoogle: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   resendVerificationEmail: () => Promise<void>;
+  reloadCurrentUser: () => Promise<boolean>;
   sendPasswordReset: (email: string) => Promise<void>;
   signOutUser: () => Promise<void>;
   checkIsAdmin: (targetUser: User | null) => Promise<boolean>;
@@ -446,9 +512,11 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (error) {
-      const msg = error instanceof Error ? error.message : 'Нэвтрэхэд алдаа гарлаа.';
-      if (!msg.includes('popup-closed-by-user')) {
-        setAuthError('Google бүртгэлээр нэвтэрч чадсангүй. Попап цонхыг зөвшөөрөөд дахин оролдоно уу.');
+      const code = getAuthErrorCode(error);
+      console.error('Firebase Google Sign-In error:', code || error, error);
+      const mapped = mapGoogleAuthError(error);
+      if (mapped) {
+        setAuthError(mapped);
       }
     } finally {
       setIsSigningIn(false);
@@ -468,6 +536,15 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const resendVerificationEmail = useCallback(async () => {
     if (!auth.currentUser) return;
     await sendEmailVerification(auth.currentUser);
+  }, []);
+
+  const reloadCurrentUser = useCallback(async (): Promise<boolean> => {
+    if (!auth.currentUser) return false;
+    await auth.currentUser.reload();
+    await auth.currentUser.getIdToken(true);
+    const refreshed = auth.currentUser;
+    setUser(refreshed);
+    return Boolean(refreshed?.emailVerified);
   }, []);
 
   const sendPasswordReset = useCallback(async (email: string) => {
@@ -986,6 +1063,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
         signInWithGoogle,
         signInWithEmail,
         resendVerificationEmail,
+        reloadCurrentUser,
         sendPasswordReset,
         signOutUser,
         checkIsAdmin,
