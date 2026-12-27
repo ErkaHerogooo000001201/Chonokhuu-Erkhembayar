@@ -320,7 +320,9 @@ export function AdminPage({ onExitAdmin }: AdminPageProps) {
     setIsResetting(true);
     try {
       await sendPasswordReset(trimmedEmail);
-      setAuthNotice('Нууц үг сэргээх холбоосыг таны имэйл рүү илгээлээ.');
+      setAuthNotice(
+        'Нууц үг сэргээх хүсэлт илгээгдлээ. Хэрэв та зөвхөн Google-ээр нэвтэрсэн (нууц үг үүсгээгүй) бол имэйл ирэхгүй тул Spam хавтсаа шалгах эсвэл дээрх "Google-ээр нэвтрэх" товчийг ашиглана уу.'
+      );
     } catch (err) {
       const mapped = mapFirebaseAuthError(err);
       setIsPasswordDisabled(Boolean(mapped.isProviderDisabled));
