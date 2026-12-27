@@ -8,7 +8,9 @@ import {
   CheckCircle2,
   Cloud,
   Database,
+  ExternalLink,
   HeartPulse,
+  Loader2,
   LogIn,
   LogOut,
   MapPin,
@@ -186,15 +188,43 @@ export function StationModal({
                     onClick={() => void signInWithGoogle()}
                     className="px-3.5 py-2 rounded-xl bg-electric-cyan text-[#0f172a] text-xs font-bold hover:opacity-90 disabled:opacity-50 flex items-center gap-1.5 cursor-pointer shrink-0"
                   >
-                    <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                    {isSigningIn ? (
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <LogIn className="w-3.5 h-3.5" aria-hidden="true" />
+                    )}
                     {isSigningIn ? 'Нэвтэрч байна...' : 'Google-ээр нэвтрэх'}
                   </button>
                 </div>
               )}
 
               {authError && (
-                <div className="rounded-lg bg-aqi-unhealthy/10 border border-hot-coral/50 px-3 py-2 flex items-center justify-between gap-2 text-[11px] text-neon-magenta-text">
-                  <span>{authError}</span>
+                <div className="rounded-lg bg-aqi-unhealthy/10 border border-hot-coral/50 px-3 py-2 flex items-start justify-between gap-2 text-[11px] text-neon-magenta-text">
+                  <div className="space-y-1">
+                    <p>{authError}</p>
+                    {(authError.includes('auth/unauthorized-domain') ||
+                      authError.includes('auth/operation-not-allowed') ||
+                      authError.includes('auth/configuration-not-found') ||
+                      authError.includes('auth/internal-error')) && (
+                      <a
+                        href={
+                          authError.includes('auth/unauthorized-domain')
+                            ? 'https://console.firebase.google.com/project/arboreal-advice-bxtlg/authentication/settings'
+                            : 'https://console.firebase.google.com/project/arboreal-advice-bxtlg/authentication/providers'
+                        }
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-1 font-semibold underline text-electric-cyan-text"
+                      >
+                        <span>
+                          {authError.includes('auth/unauthorized-domain')
+                            ? 'Firebase Authorized domains нээх'
+                            : 'Firebase Sign-in method нээх'}
+                        </span>
+                        <ExternalLink className="w-3 h-3" aria-hidden="true" />
+                      </a>
+                    )}
+                  </div>
                   <button
                     type="button"
                     aria-label="Алдааны мэдэгдлийг хаах"
